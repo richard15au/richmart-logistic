@@ -16,6 +16,7 @@
     "webhooks:stripe": "node --env-file-if-exists=.env.local scripts/listen-stripe-webhooks.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-agent-runtime": "^3.1187.0",
     "@aws-sdk/client-bedrock-runtime": "^3.1187.0",
     "@clerk/backend": "^3.36.0",
     "@clerk/nextjs": "^7.11.0",

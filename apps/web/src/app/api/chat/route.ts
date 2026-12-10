@@ -9,6 +9,13 @@ import { z } from "zod";
 
 import { type ChatTurn, streamBedrockChat } from "@/lib/bedrock/chat";
 import { getBedrockModelId, isBedrockConfigured } from "@/lib/bedrock/client";
+import {
+  guardrailBlockedMessage,
+  isGuardrailIntervention,
+  sanitizeTextForStorage,
+} from "@/lib/bedrock/guardrails";
+import { retrievePolicyContext } from "@/lib/bedrock/rag";
+import { richMartSystemPrompt } from "@/lib/bedrock/system-prompt";
 import { getDb } from "@/lib/db";
 
 const chatRequestSchema = z.object({
@@ -79,6 +86,9 @@ export async function GET(request: Request) {
           id: msg.id,
           role: msg.role,
           content: msg.content,
+          citations: Array.isArray(msg.metadata?.citations)
+            ? msg.metadata.citations
+            : [],
           createdAt: msg.createdAt.toISOString(),
         })),
     });
@@ -158,7 +168,7 @@ export async function POST(request: Request) {
     await appendChatMessage(db, {
       sessionId: activeSessionId,
       role: "user",
-      content: message,
+      content: sanitizeTextForStorage(message),
     });
     conversation.push({ role: "user", content: message });
   } catch {
@@ -168,6 +178,10 @@ export async function POST(request: Request) {
 
   const encoder = new TextEncoder();
   const modelId = getBedrockModelId();
+  const retrieval = await retrievePolicyContext(message);
+  const systemPrompt = retrieval.promptContext
+    ? `${richMartSystemPrompt}\n\n${retrieval.promptContext}`
+    : richMartSystemPrompt;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -179,10 +193,22 @@ export async function POST(request: Request) {
           );
         }
 
+        if (retrieval.citations.length > 0) {
+          controller.enqueue(
+            encoder.encode(
+              sseFrame("citations", {
+                citations: retrieval.citations,
+                mode: retrieval.mode,
+              }),
+            ),
+          );
+        }
+
         let stopReason: string | undefined;
         let toolsUsed: string[] = [];
         for await (const chunk of streamBedrockChat({
           messages: conversation,
+          systemPrompt,
           signal: request.signal,
         })) {
           if (chunk.type === "delta") {
@@ -200,14 +226,28 @@ export async function POST(request: Request) {
           }
         }
 
+        const guardrailIntervened = isGuardrailIntervention(stopReason);
+        if (guardrailIntervened && !fullReply.trim()) {
+          fullReply = guardrailBlockedMessage;
+          controller.enqueue(
+            encoder.encode(sseFrame("delta", { text: fullReply })),
+          );
+        }
+
         if (dbAvailable && activeSessionId && fullReply.trim()) {
           try {
             const db = await getDb();
             await appendChatMessage(db, {
               sessionId: activeSessionId,
               role: "assistant",
-              content: fullReply,
-              metadata: { modelId, stopReason, toolsUsed },
+              content: sanitizeTextForStorage(fullReply),
+              metadata: {
+                modelId,
+                stopReason,
+                toolsUsed,
+                guardrailIntervened,
+                citations: retrieval.citations,
+              },
             });
           } catch {
             // Do not fail the completed stream if history persistence fails.
@@ -220,6 +260,7 @@ export async function POST(request: Request) {
               sessionId: activeSessionId,
               stopReason: stopReason ?? "end_turn",
               toolsUsed,
+              guardrailIntervened,
             }),
           ),
         );

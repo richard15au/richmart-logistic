@@ -4,6 +4,7 @@ import { Button } from "@skateshop/ui/components/button";
 import { Input } from "@skateshop/ui/components/input";
 import { cn } from "@skateshop/ui/lib/utils";
 import {
+  FileText,
   Loader2,
   MessageSquare,
   RotateCcw,
@@ -11,12 +12,21 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+interface ChatCitation {
+  source: string;
+  title: string;
+  section: string;
+  excerpt: string;
+}
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  citations?: ChatCitation[];
 }
 
 const sessionStorageKey = "richmart-chat-session-id";
@@ -34,6 +44,36 @@ const toolActivityLabel: Record<string, string> = {
   track_shipment: "Tracking Rich Logistics parcel…",
   estimate_shipping: "Calculating shipping estimate…",
 };
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const tokenPattern = /(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^\s)]+\))/g;
+  const parts = text.split(tokenPattern);
+
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={index} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+
+    const linkMatch = /^\[([^\]]+)\]\((\/[^\s)]+)\)$/.exec(part);
+    if (linkMatch?.[1] && linkMatch[2]) {
+      return (
+        <Link
+          key={index}
+          href={linkMatch[2]}
+          className="underline underline-offset-2 hover:opacity-80"
+        >
+          {linkMatch[1]}
+        </Link>
+      );
+    }
+
+    return part;
+  });
+}
 
 function parseSseBlock(block: string) {
   let event = "message";
@@ -188,6 +228,16 @@ export function ChatWidget() {
               parsed.data.sessionId,
             );
           } else if (
+            parsed.event === "citations" &&
+            Array.isArray(parsed.data.citations)
+          ) {
+            const incoming = parsed.data.citations as ChatCitation[];
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, citations: incoming } : m,
+              ),
+            );
+          } else if (
             parsed.event === "tool" &&
             typeof parsed.data.name === "string"
           ) {
@@ -319,15 +369,43 @@ export function ChatWidget() {
                         : "bg-muted text-foreground",
                     )}
                   >
-                    {message.content ||
-                      (streaming ? (
-                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                          <Loader2 className="size-3.5 animate-spin" />
-                          {activeTool
-                            ? (toolActivityLabel[activeTool] ?? "Working…")
-                            : "Thinking…"}
-                        </span>
-                      ) : null)}
+                    {message.content ? (
+                      message.role === "assistant" ? (
+                        renderInlineMarkdown(message.content)
+                      ) : (
+                        message.content
+                      )
+                    ) : streaming ? (
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Loader2 className="size-3.5 animate-spin" />
+                        {activeTool
+                          ? (toolActivityLabel[activeTool] ?? "Working…")
+                          : "Thinking…"}
+                      </span>
+                    ) : null}
+
+                    {message.role === "assistant" &&
+                    message.citations &&
+                    message.citations.length > 0 &&
+                    message.content ? (
+                      <div className="mt-2.5 border-t border-border/60 pt-2">
+                        <p className="text-[11px] font-medium text-muted-foreground">
+                          Sources
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {message.citations.map((citation) => (
+                            <span
+                              key={`${citation.source}-${citation.section}`}
+                              title={citation.excerpt}
+                              className="inline-flex items-center gap-1 rounded-md border bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                            >
+                              <FileText className="size-3" />
+                              {citation.source}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ))

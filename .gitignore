@@ -49,3 +49,13 @@ next-env.d.ts
 
 # clerk keyless mode
 .clerk/
+
+# --- rich-plugin ---
+.env
+.env.*
+!.env.example
+.agents/logs/
+.claude/logs/
+.worktrees/
+# --- end rich-plugin ---
+.agents/plugins/ecc

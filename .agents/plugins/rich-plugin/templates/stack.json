@@ -6,6 +6,7 @@
   },
   "extra_allowed": [],
   "model": "",
+  "fallback_models": [],
   "base_url": "",
   "size_rule": {
     "direct_max_files": 2,

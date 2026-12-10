@@ -13,10 +13,10 @@ Usage:
   omniroute_worker.py --dry-run-config
 
 Config resolution order:
-  1. CLI flags (--model, --base-url)
-  2. Environment variables (OMNIROUTE_BASE_URL, OMNIROUTE_API_KEY, OMNIROUTE_MODEL)
+  1. CLI flags (--model, --fallback-models, --base-url)
+  2. Environment variables (OMNIROUTE_BASE_URL, OMNIROUTE_API_KEY, OMNIROUTE_MODEL, OMNIROUTE_FALLBACK_MODELS)
   3. Project .env (parsed safely, never sourced)
-  4. Project .agents/stack.json (or .claude/stack.json) for model/base_url/commands
+  4. Project .agents/stack.json (or .claude/stack.json) for model/fallback_models/base_url/commands
   5. Global ~/.config/rich-plugin/env
 
 Exit codes:
@@ -134,6 +134,27 @@ def resolve_setting(key: str, cli_val: str, proj_env: Path, stack_val: str, defa
         or read_env_file(GLOBAL_ENV_PATH, key)
         or default
     )
+
+
+def parse_model_list(raw: str | list | None) -> list[str]:
+    if not raw:
+        return []
+    if isinstance(raw, list):
+        return [str(m).strip() for m in raw if str(m).strip()]
+    return [m.strip() for m in str(raw).split(",") if m.strip()]
+
+
+def resolve_fallback_models(cli_val: str, proj_env: Path, stack: dict) -> list[str]:
+    if cli_val:
+        return parse_model_list(cli_val)
+    if os.environ.get("OMNIROUTE_FALLBACK_MODELS"):
+        return parse_model_list(os.environ["OMNIROUTE_FALLBACK_MODELS"])
+    proj_val = read_env_file(proj_env, "OMNIROUTE_FALLBACK_MODELS")
+    if proj_val:
+        return parse_model_list(proj_val)
+    if stack.get("fallback_models"):
+        return parse_model_list(stack["fallback_models"])
+    return parse_model_list(read_env_file(GLOBAL_ENV_PATH, "OMNIROUTE_FALLBACK_MODELS"))
 
 
 def build_allowed_commands(stack: dict) -> list[str]:
@@ -411,44 +432,143 @@ TOOLS_SCHEMA = [
 ]
 
 
-def call_omniroute(base_url: str, api_key: str, model: str, messages: list[dict]) -> dict:
+# Providers known to ignore OpenAI `tools` (use prompt-based tool calls instead).
+TEXT_TOOL_PREFIXES = ("ddgw/", "auto/fast")
+
+TEXT_TOOL_INSTRUCTIONS = """
+## Output protocol (chat-only backup mode)
+The runner has already read and attached the relevant repository files below.
+- If the task requires editing or creating files, return SEARCH/REPLACE blocks in this exact format:
+
+path/relative/to/repo
+<<<<<<< SEARCH
+exact existing lines
+=======
+replacement lines
+>>>>>>> REPLACE
+
+(Leave SEARCH empty to create a new file.)
+- If the task is read-only / analysis only, do not output SEARCH/REPLACE blocks.
+- Your VERY LAST LINE must be:
+SUMMARY: <what you found or changed, one sentence>; checks: <none or checks noted>
+""".strip()
+
+SEARCH_REPLACE_RE = re.compile(
+    r"(?m)^([^\s`<>][^\n]*?)\n<<<<<<< SEARCH\n(.*?)\n=======\n(.*?)\n>>>>>>> REPLACE",
+    re.S,
+)
+FILE_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_./-])([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)(?![A-Za-z0-9_./-])")
+
+
+def preload_mentioned_files(sb: Sandbox, task_text: str) -> str:
+    seen: list[str] = []
+    sections: list[str] = []
+    for match in FILE_TOKEN_RE.finditer(task_text):
+        cand = match.group(1).rstrip(".,:;)")
+        if cand in seen:
+            continue
+        try:
+            target, rel = sb._resolve(cand, for_write=False)
+        except ValueError:
+            continue
+        if target.is_file():
+            seen.append(cand)
+            sections.append(sb.read_file(rel))
+            if len(sections) >= 8:
+                break
+    return "\n\n".join(sections)
+
+
+def apply_search_replace_blocks(sb: Sandbox, content: str) -> list[str]:
+    notes: list[str] = []
+    for path_raw, old_text, new_text in SEARCH_REPLACE_RE.findall(content or ""):
+        rel = path_raw.strip().strip("`")
+        if not old_text.strip():
+            notes.append(sb.write_file(rel, new_text))
+        else:
+            notes.append(sb.edit_file(rel, old_text, new_text))
+    return notes
+
+
+def uses_text_tools(model: str) -> bool:
+    return model.startswith(TEXT_TOOL_PREFIXES)
+
+
+def call_omniroute(
+    base_url: str,
+    api_key: str,
+    models: list[str],
+    messages: list[dict],
+    preloaded_files: str = "",
+) -> tuple[dict, str, bool]:
     url = base_url.rstrip("/") + "/chat/completions"
-    body = json.dumps(
-        {
+    errors: list[str] = []
+
+    for idx, model in enumerate(models):
+        text_mode = uses_text_tools(model)
+        req_messages = messages
+        payload: dict = {
             "model": model,
-            "messages": messages,
-            "tools": TOOLS_SCHEMA,
-            "tool_choice": "auto",
             "temperature": 0,
         }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-    )
-    last_err = None
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=300) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode("utf-8", errors="replace")[:400]
-            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
-                time.sleep(2 ** (attempt + 1))
-                last_err = f"HTTP {e.code}: {detail}"
-                continue
-            die(1, f"OmniRoute API HTTP {e.code}: {detail}")
-        except Exception as e:
-            if attempt < 2:
-                time.sleep(2 ** (attempt + 1))
-                last_err = str(e)
-                continue
-            die(1, f"OmniRoute API error: {e}")
-    die(1, f"OmniRoute API failed after retries: {last_err}")
+        if text_mode:
+            # Chat-only proxies (e.g. ddgw) ignore `system` and `tools`, so fold instructions + preloaded
+            # files into the first `user` message.
+            sys_parts = []
+            req_messages = []
+            for m in messages:
+                role = m.get("role", "user")
+                if role == "system":
+                    sys_parts.append((m.get("content") or "") + "\n\n" + TEXT_TOOL_INSTRUCTIONS)
+                elif role == "tool":
+                    req_messages.append({"role": "user", "content": f"Tool result:\n{m.get('content', '')}"})
+                else:
+                    req_messages.append({"role": role, "content": m.get("content") or ""})
+            if req_messages:
+                blocks = []
+                if sys_parts:
+                    blocks.append("\n\n".join(sys_parts))
+                if preloaded_files:
+                    blocks.append("## Preloaded repository files\n" + preloaded_files)
+                blocks.append("## Task\n" + req_messages[0]["content"])
+                req_messages[0] = {"role": "user", "content": "\n\n---\n\n".join(blocks)}
+            payload["messages"] = req_messages
+        else:
+            payload["messages"] = req_messages
+            payload["tools"] = TOOLS_SCHEMA
+            payload["tool_choice"] = "auto"
+
+        body = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        retries = 2 if idx < len(models) - 1 else 3
+        for attempt in range(retries):
+            try:
+                with urllib.request.urlopen(req, timeout=300) as resp:
+                    return json.loads(resp.read().decode("utf-8")), model, text_mode
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode("utf-8", errors="replace")[:400]
+                if e.code == 401 and idx == len(models) - 1:
+                    die(1, f"OmniRoute auth error HTTP {e.code}: {detail}")
+                if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+                    time.sleep(2 ** (attempt + 1))
+                    continue
+                errors.append(f"{model} -> HTTP {e.code}: {detail}")
+                break
+            except Exception as e:
+                if attempt < retries - 1:
+                    time.sleep(2 ** (attempt + 1))
+                    continue
+                errors.append(f"{model} -> {e}")
+                break
+
+    die(1, "OmniRoute API failed across all models: " + " | ".join(errors))
 
 
 def dispatch_tool(sb: Sandbox, name: str, args: dict) -> str:
@@ -478,6 +598,7 @@ def main() -> None:
     ap.add_argument("--worktree", default="", help="Run in .worktrees/NAME on branch worker/NAME")
     ap.add_argument("--max-turns", type=int, default=30)
     ap.add_argument("--model", default="")
+    ap.add_argument("--fallback-models", default="", help="Comma-separated backup models")
     ap.add_argument("--base-url", default="")
     ap.add_argument("--skill", default="", help="Comma-separated skills to preload")
     ap.add_argument("--dry-run-config", action="store_true", help="Print resolved config and exit")
@@ -491,6 +612,8 @@ def main() -> None:
     base_url = resolve_setting("OMNIROUTE_BASE_URL", args.base_url, proj_env, stack.get("base_url", ""))
     api_key = resolve_setting("OMNIROUTE_API_KEY", "", proj_env, "")
     model = resolve_setting("OMNIROUTE_MODEL", args.model, proj_env, stack.get("model", ""))
+    fallback_models = [m for m in resolve_fallback_models(args.fallback_models, proj_env, stack) if m != model]
+    model_chain = ([model] if model else []) + fallback_models
     allowed_cmds = build_allowed_commands(stack)
 
     if args.dry_run_config:
@@ -505,6 +628,7 @@ def main() -> None:
                     "base_url": base_url or "(missing)",
                     "api_key": masked,
                     "model": model or "(missing)",
+                    "fallback_models": fallback_models,
                     "role": args.role,
                     "allowed_commands": allowed_cmds,
                 },
@@ -578,10 +702,17 @@ def main() -> None:
     final_text = ""
     turns = 0
     hit_max_turns = True
+    models_used: list[str] = []
+
+    preloaded_files = preload_mentioned_files(sb, task_text)
 
     for turn in range(1, args.max_turns + 1):
         turns = turn
-        resp = call_omniroute(base_url, api_key, model, messages)
+        resp, used_model, text_mode = call_omniroute(
+            base_url, api_key, model_chain, messages, preloaded_files=preloaded_files
+        )
+        if used_model not in models_used:
+            models_used.append(used_model)
         usage = resp.get("usage") or {}
         total_in += int(usage.get("prompt_tokens") or 0)
         total_out += int(usage.get("completion_tokens") or 0)
@@ -595,27 +726,33 @@ def main() -> None:
 
         messages.append(msg)
 
-        if not tool_calls:
-            final_text = content
-            hit_max_turns = False
-            break
+        if tool_calls:
+            for tc in tool_calls:
+                fn = tc.get("function") or {}
+                fname = fn.get("name", "")
+                raw_args = fn.get("arguments") or "{}"
+                try:
+                    fargs = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                except ValueError:
+                    fargs = {}
+                result = dispatch_tool(sb, fname, fargs)
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.get("id", ""),
+                        "content": result,
+                    }
+                )
+            continue
 
-        for tc in tool_calls:
-            fn = tc.get("function") or {}
-            fname = fn.get("name", "")
-            raw_args = fn.get("arguments") or "{}"
-            try:
-                fargs = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
-            except ValueError:
-                fargs = {}
-            result = dispatch_tool(sb, fname, fargs)
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tc.get("id", ""),
-                    "content": result,
-                }
-            )
+        if text_mode:
+            applied = apply_search_replace_blocks(sb, content)
+            if applied:
+                messages.append({"role": "user", "content": "Applied edits:\n" + "\n".join(applied)})
+
+        final_text = content
+        hit_max_turns = False
+        break
 
     log_dir = repo_root / ".agents/logs"
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -624,6 +761,8 @@ def main() -> None:
         json.dumps(
             {
                 "model": model,
+                "fallback_models": fallback_models,
+                "models_used": models_used,
                 "role": args.role,
                 "worktree": args.worktree,
                 "turns": turns,

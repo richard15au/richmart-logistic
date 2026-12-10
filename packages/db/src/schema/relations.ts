@@ -7,7 +7,9 @@ import {
 } from "./collections.ts";
 import { storeDomains } from "./domains.ts";
 import { storeLinks, storePages, storePageTranslations } from "./navigation.ts";
+import { chatMessages, chatSessions } from "./chat.ts";
 import { orderItems, orders } from "./orders.ts";
+import { shipments, trackingEvents } from "./shipments.ts";
 import {
   productImages,
   productOptions,
@@ -253,3 +255,29 @@ export const storeSectionTranslationsRelations = relations(
     }),
   }),
 );
+
+export const shipmentsRelations = relations(shipments, ({ one, many }) => ({
+  order: one(orders, {
+    fields: [shipments.orderId],
+    references: [orders.id],
+  }),
+  trackingEvents: many(trackingEvents),
+}));
+
+export const trackingEventsRelations = relations(trackingEvents, ({ one }) => ({
+  shipment: one(shipments, {
+    fields: [trackingEvents.shipmentId],
+    references: [shipments.id],
+  }),
+}));
+
+export const chatSessionsRelations = relations(chatSessions, ({ many }) => ({
+  messages: many(chatMessages),
+}));
+
+export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
+  session: one(chatSessions, {
+    fields: [chatMessages.sessionId],
+    references: [chatSessions.id],
+  }),
+}));

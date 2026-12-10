@@ -23,6 +23,11 @@ export const lightPillClassName =
   "border-transparent bg-card shadow-edge hover:bg-muted dark:border-transparent dark:bg-card dark:hover:bg-muted";
 
 export function LandingHeader() {
+  const hasClerk = Boolean(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
+      process.env.CLERK_SECRET_KEY?.trim(),
+  );
+
   return (
     <header className="mx-auto flex h-16 w-full max-w-300 items-center gap-4 px-4 sm:px-6">
       <Link
@@ -30,43 +35,58 @@ export function LandingHeader() {
         className="-ms-1 flex items-center gap-2 rounded-md px-1 py-1 text-[17px] font-medium tracking-[-0.03em] focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <LogoMark className="size-5.5" />
-        <span className="max-[359px]:sr-only">skateshop</span>
+        <span className="max-[359px]:sr-only">RichMart</span>
       </Link>
       <nav aria-label="Main" className="ms-4 hidden items-center gap-1 sm:flex">
         <StoreLink slug={demoStoreSlug} className={navLinkClassName}>
           Demo store
         </StoreLink>
+        <Link href="/track" className={navLinkClassName}>
+          Track parcel
+        </Link>
         <a href={githubUrl} className={navLinkClassName}>
           GitHub
         </a>
       </nav>
       <div className="ms-auto flex items-center gap-2">
-        <Show when="signed-out">
-          <Button
-            variant="outline"
-            size="sm"
-            className={cn(headerButtonClassName, lightPillClassName)}
-            render={<Link href="/sign-in" />}
-          >
-            Sign in
-          </Button>
+        {hasClerk ? (
+          <>
+            <Show when="signed-out">
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn(headerButtonClassName, lightPillClassName)}
+                render={<Link href="/sign-in" />}
+              >
+                Sign in
+              </Button>
+              <Button
+                size="sm"
+                className={headerButtonClassName}
+                render={<Link href="/sign-up" />}
+              >
+                Open a store
+              </Button>
+            </Show>
+            <Show when="signed-in">
+              <Button
+                size="sm"
+                className={headerButtonClassName}
+                render={<Link href="/dashboard" />}
+              >
+                Dashboard
+              </Button>
+            </Show>
+          </>
+        ) : (
           <Button
             size="sm"
             className={headerButtonClassName}
-            render={<Link href="/sign-up" />}
+            render={<Link href="/track" />}
           >
-            Open a store
+            Track parcel
           </Button>
-        </Show>
-        <Show when="signed-in">
-          <Button
-            size="sm"
-            className={headerButtonClassName}
-            render={<Link href="/dashboard" />}
-          >
-            Dashboard
-          </Button>
-        </Show>
+        )}
       </div>
     </header>
   );

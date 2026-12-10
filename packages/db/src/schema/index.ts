@@ -1,3 +1,4 @@
+export * from "./chat.ts";
 export * from "./collections.ts";
 export * from "./discounts.ts";
 export * from "./domains.ts";
@@ -9,6 +10,7 @@ export * from "./products.ts";
 export * from "./rate-limits.ts";
 export * from "./relations.ts";
 export * from "./sections.ts";
+export * from "./shipments.ts";
 export * from "./shipping.ts";
 export * from "./stores.ts";
 export * from "./users.ts";

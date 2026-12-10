@@ -178,7 +178,17 @@ export async function POST(request: Request) {
 
   const encoder = new TextEncoder();
   const modelId = getBedrockModelId();
-  const retrieval = await retrievePolicyContext(message);
+  let retrieval: Awaited<ReturnType<typeof retrievePolicyContext>> = {
+    chunks: [],
+    citations: [],
+    promptContext: "",
+    mode: "lexical",
+  };
+  try {
+    retrieval = await retrievePolicyContext(message);
+  } catch {
+    // Continue without RAG context if retrieval fails unexpectedly.
+  }
   const systemPrompt = retrieval.promptContext
     ? `${richMartSystemPrompt}\n\n${retrieval.promptContext}`
     : richMartSystemPrompt;

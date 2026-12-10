@@ -29,8 +29,14 @@ const previousSeedImageUrls = [
   "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Skateboard_backside.jpg/960px-Skateboard_backside.jpg",
 ];
 
+const allowedDevOrigins = process.env.ALLOWED_DEV_ORIGINS
+  ? process.env.ALLOWED_DEV_ORIGINS.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  : ["localhost"];
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["100.112.73.10", "localhost"],
+  allowedDevOrigins,
   cacheComponents: true,
   partialPrefetching: true,
   transpilePackages: ["@skateshop/db", "@skateshop/ui"],

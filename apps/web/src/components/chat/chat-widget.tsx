@@ -45,6 +45,16 @@ const toolActivityLabel: Record<string, string> = {
   estimate_shipping: "Calculating shipping estimate…",
 };
 
+function createMessageId() {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function renderInlineMarkdown(text: string): ReactNode[] {
   const tokenPattern = /(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^\s)]+\))/g;
   const parts = text.split(tokenPattern);
@@ -156,11 +166,11 @@ export function ChatWidget() {
     setInput("");
 
     const userMsg: ChatMessage = {
-      id: crypto.randomUUID(),
+      id: createMessageId(),
       role: "user",
       content: text,
     };
-    const assistantId = crypto.randomUUID();
+    const assistantId = createMessageId();
 
     const historyPayload = messages.slice(-16).map((m) => ({
       role: m.role,

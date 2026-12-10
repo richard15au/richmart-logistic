@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./analytics": "./src/analytics.ts",
+    "./assistant-queries": "./src/assistant-queries.ts",
     "./catalog": "./src/catalog.ts",
     "./chat": "./src/chat.ts",
     "./checkout": "./src/checkout.ts",

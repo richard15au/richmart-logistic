@@ -180,6 +180,7 @@ export async function POST(request: Request) {
         }
 
         let stopReason: string | undefined;
+        let toolsUsed: string[] = [];
         for await (const chunk of streamBedrockChat({
           messages: conversation,
           signal: request.signal,
@@ -189,8 +190,13 @@ export async function POST(request: Request) {
             controller.enqueue(
               encoder.encode(sseFrame("delta", { text: chunk.text })),
             );
+          } else if (chunk.type === "tool") {
+            controller.enqueue(
+              encoder.encode(sseFrame("tool", { name: chunk.name })),
+            );
           } else if (chunk.type === "done") {
             stopReason = chunk.stopReason;
+            toolsUsed = chunk.toolsUsed;
           }
         }
 
@@ -201,7 +207,7 @@ export async function POST(request: Request) {
               sessionId: activeSessionId,
               role: "assistant",
               content: fullReply,
-              metadata: { modelId, stopReason },
+              metadata: { modelId, stopReason, toolsUsed },
             });
           } catch {
             // Do not fail the completed stream if history persistence fails.
@@ -213,6 +219,7 @@ export async function POST(request: Request) {
             sseFrame("done", {
               sessionId: activeSessionId,
               stopReason: stopReason ?? "end_turn",
+              toolsUsed,
             }),
           ),
         );

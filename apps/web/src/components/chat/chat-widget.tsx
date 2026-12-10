@@ -24,8 +24,16 @@ const sessionStorageKey = "richmart-chat-session-id";
 const starterChips = [
   "Track my Rich Logistics parcel RL-10001",
   "Find products under $50",
+  "Estimate express shipping for 2kg to Sydney",
   "What is the return policy?",
 ] as const;
+
+const toolActivityLabel: Record<string, string> = {
+  search_products: "Searching RichMart catalog…",
+  get_order_status: "Checking order status…",
+  track_shipment: "Tracking Rich Logistics parcel…",
+  estimate_shipping: "Calculating shipping estimate…",
+};
 
 function parseSseBlock(block: string) {
   let event = "message";
@@ -56,6 +64,7 @@ export function ChatWidget() {
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
+  const [activeTool, setActiveTool] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -179,9 +188,15 @@ export function ChatWidget() {
               parsed.data.sessionId,
             );
           } else if (
+            parsed.event === "tool" &&
+            typeof parsed.data.name === "string"
+          ) {
+            setActiveTool(parsed.data.name);
+          } else if (
             parsed.event === "delta" &&
             typeof parsed.data.text === "string"
           ) {
+            setActiveTool(null);
             const deltaText = parsed.data.text;
             setMessages((prev) =>
               prev.map((m) =>
@@ -205,6 +220,7 @@ export function ChatWidget() {
       setError("Connection interrupted while streaming response.");
     } finally {
       abortRef.current = null;
+      setActiveTool(null);
       setStreaming(false);
     }
   }
@@ -219,7 +235,7 @@ export function ChatWidget() {
   }
 
   return (
-    <div className="fixed end-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:end-6 sm:bottom-6">
+    <div className="fixed inset-e-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:inset-e-6 sm:bottom-6">
       {open ? (
         <section
           aria-label="RichMart AI Assistant"
@@ -307,7 +323,9 @@ export function ChatWidget() {
                       (streaming ? (
                         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                           <Loader2 className="size-3.5 animate-spin" />
-                          Thinking…
+                          {activeTool
+                            ? (toolActivityLabel[activeTool] ?? "Working…")
+                            : "Thinking…"}
                         </span>
                       ) : null)}
                   </div>

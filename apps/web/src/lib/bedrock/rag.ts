@@ -1,13 +1,10 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import {
   BedrockAgentRuntimeClient,
   RetrieveCommand,
 } from "@aws-sdk/client-bedrock-agent-runtime";
 import { InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
 
+import { policyDocuments } from "../../content/policies/index.ts";
 import {
   getBedrockClient,
   getBedrockEmbeddingModelId,
@@ -35,9 +32,6 @@ export interface PolicyRetrievalResult {
   promptContext: string;
   mode: "knowledge_base" | "titan_embeddings" | "lexical";
 }
-
-const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const policiesDir = path.resolve(currentDir, "../../content/policies");
 
 const stopWords = new Set([
   "the",
@@ -89,18 +83,13 @@ export function chunkPolicyMarkdown(
   return chunks;
 }
 
-/** Loads and caches all Markdown policy chunks from disk. */
+/** Loads and caches all bundled Markdown policy chunks. */
 export async function loadPolicyChunks(): Promise<PolicyChunk[]> {
   if (globalForRag.policyChunks) return globalForRag.policyChunks;
 
-  const files = (await readdir(policiesDir))
-    .filter((file) => file.endsWith(".md"))
-    .sort();
-
   const allChunks: PolicyChunk[] = [];
-  for (const file of files) {
-    const raw = await readFile(path.join(policiesDir, file), "utf8");
-    allChunks.push(...chunkPolicyMarkdown(file, raw));
+  for (const doc of policyDocuments) {
+    allChunks.push(...chunkPolicyMarkdown(doc.source, doc.markdown));
   }
 
   globalForRag.policyChunks = allChunks;

@@ -112,7 +112,7 @@ async function TrackingResult({ code }: { code: string }) {
         <ol className="mt-4 space-y-4 border-s ps-4">
           {shipment.events.map((event) => (
             <li key={event.id} className="relative">
-              <span className="absolute -start-5.25 top-1.5 size-2 rounded-full bg-foreground" />
+              <span className="absolute -inset-s-5.25 top-1.5 size-2 rounded-full bg-foreground" />
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-medium">
                   {statusLabel[event.status] ?? event.status} — {event.location}

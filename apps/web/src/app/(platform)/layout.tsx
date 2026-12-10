@@ -6,6 +6,7 @@ import { SkipNav } from "@skateshop/ui/components/skip-nav";
 import { cn } from "@skateshop/ui/lib/utils";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
+import { ChatWidget } from "@/components/chat/chat-widget";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ThemeShortcut } from "@/components/theme-shortcut";
 import { fontMono, fontPlatform } from "@/lib/fonts";
@@ -41,6 +42,7 @@ export default function RootLayout({
           <ThemeProvider storageKey="platform-theme">
             <ThemeShortcut />
             {children}
+            <ChatWidget />
           </ThemeProvider>
         </ClerkProvider>
         <SpeedInsights />

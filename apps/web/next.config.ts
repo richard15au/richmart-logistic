@@ -30,6 +30,7 @@ const previousSeedImageUrls = [
 ];
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["100.112.73.10", "localhost"],
   cacheComponents: true,
   partialPrefetching: true,
   transpilePackages: ["@skateshop/db", "@skateshop/ui"],

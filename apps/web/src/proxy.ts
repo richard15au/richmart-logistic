@@ -13,6 +13,11 @@ import {
   isStorePathRedirectEnabled,
 } from "@/lib/tenancy";
 
+const hasClerkConfig = Boolean(
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
+    process.env.CLERK_SECRET_KEY?.trim(),
+);
+
 const clerk = clerkMiddleware((_auth, request) => {
   const headers = withoutTenantHeaders(request.headers);
   return headers ? NextResponse.next({ request: { headers } }) : undefined;
@@ -35,7 +40,11 @@ export default async function proxy(
     getStoreSlugForDomain,
   });
 
-  if (route.type === "platform") return clerk(request, event);
+  if (route.type === "platform") {
+    if (hasClerkConfig) return clerk(request, event);
+    const headers = withoutTenantHeaders(request.headers);
+    return headers ? NextResponse.next({ request: { headers } }) : NextResponse.next();
+  }
   if (route.type === "redirect") {
     const response = NextResponse.redirect(route.url, 308);
     response.headers.set("cache-control", "no-store");

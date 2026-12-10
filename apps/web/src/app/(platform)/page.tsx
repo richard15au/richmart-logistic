@@ -59,6 +59,23 @@ function SectionHeading({
 }
 
 function OpenStoreButton({ className }: { className?: string }) {
+  const hasClerk = Boolean(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
+      process.env.CLERK_SECRET_KEY?.trim(),
+  );
+
+  if (!hasClerk) {
+    return (
+      <Button
+        size="lg"
+        className={cn(pillClassName, className)}
+        render={<Link href="/track" />}
+      >
+        Track a parcel
+      </Button>
+    );
+  }
+
   return (
     <>
       <Show when="signed-out">

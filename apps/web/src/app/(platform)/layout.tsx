@@ -26,6 +26,19 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const hasClerk = Boolean(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
+      process.env.CLERK_SECRET_KEY?.trim(),
+  );
+
+  const content = (
+    <ThemeProvider storageKey="platform-theme">
+      <ThemeShortcut />
+      {children}
+      <ChatWidget />
+    </ThemeProvider>
+  );
+
   return (
     <html
       lang="en"
@@ -38,13 +51,13 @@ export default function RootLayout({
     >
       <body>
         <SkipNav />
-        <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
-          <ThemeProvider storageKey="platform-theme">
-            <ThemeShortcut />
-            {children}
-            <ChatWidget />
-          </ThemeProvider>
-        </ClerkProvider>
+        {hasClerk ? (
+          <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
+            {content}
+          </ClerkProvider>
+        ) : (
+          content
+        )}
         <SpeedInsights />
       </body>
     </html>

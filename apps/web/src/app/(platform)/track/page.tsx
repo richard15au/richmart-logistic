@@ -12,6 +12,8 @@ import { Suspense } from "react";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { getDb } from "@/lib/db";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Track Parcel",
   description: "Track your Rich Logistics shipment in real time.",

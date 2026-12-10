@@ -30,12 +30,15 @@ export function LandingHeader() {
         className="-ms-1 flex items-center gap-2 rounded-md px-1 py-1 text-[17px] font-medium tracking-[-0.03em] focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <LogoMark className="size-5.5" />
-        <span className="max-[359px]:sr-only">skateshop</span>
+        <span className="max-[359px]:sr-only">RichMart</span>
       </Link>
       <nav aria-label="Main" className="ms-4 hidden items-center gap-1 sm:flex">
         <StoreLink slug={demoStoreSlug} className={navLinkClassName}>
           Demo store
         </StoreLink>
+        <Link href="/track" className={navLinkClassName}>
+          Track parcel
+        </Link>
         <a href={githubUrl} className={navLinkClassName}>
           GitHub
         </a>

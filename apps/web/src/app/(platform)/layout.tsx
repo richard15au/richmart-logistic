@@ -15,9 +15,10 @@ export const instant = false;
 
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
-  title: { default: "Skateshop", template: "%s · Skateshop" },
-  description: "Open source multi-store commerce on Next.js and Stripe.",
-  openGraph: { siteName: "Skateshop", type: "website" },
+  title: { default: "RichMart", template: "%s · RichMart" },
+  description:
+    "RichMart storefront and Rich Logistics shipment tracking, powered by Next.js, Drizzle, and Amazon Bedrock.",
+  openGraph: { siteName: "RichMart", type: "website" },
   twitter: { card: "summary_large_image" },
 };
 

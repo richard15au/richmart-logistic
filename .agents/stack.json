@@ -1,11 +1,12 @@
 {
   "commands": {
-    "typecheck": "corepack pnpm typecheck",
-    "lint": "corepack pnpm lint",
-    "test": "corepack pnpm test"
+    "typecheck": "PATH=\"$HOME/.local/bin:$PATH\" pnpm typecheck",
+    "lint": "PATH=\"$HOME/.local/bin:$PATH\" pnpm lint",
+    "test": "PATH=\"$HOME/.local/bin:$PATH\" pnpm test"
   },
   "extra_allowed": [],
   "model": "",
+  "fallback_models": [],
   "base_url": "",
   "size_rule": {
     "direct_max_files": 2,

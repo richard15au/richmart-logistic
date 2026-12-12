@@ -5,7 +5,7 @@ export function getSiteUrl(rootDomain = process.env.ROOT_DOMAIN) {
   return new URL(`https://${rootDomain}`);
 }
 
-export const demoStoreSlug = "kickflip";
+export const demoStoreSlug = "richmart";
 
 export const landingSupportingLine =
-  "On its own address, in the languages its buyers read, and paid straight into its own Stripe account.";
+  "Everyday tech, home essentials, live Rich Logistics tracking, and an embedded Amazon Bedrock AI assistant.";

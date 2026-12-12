@@ -6,7 +6,20 @@ import type { Database } from "./index.ts";
 import type { ShipmentStatus } from "./schema/index.ts";
 
 import { createDb } from "./index.ts";
-import { orders, shipments, trackingEvents } from "./schema/index.ts";
+import {
+  collections,
+  collectionTranslations,
+  orders,
+  productCollections,
+  products,
+  productTranslations,
+  shipments,
+  shippingRates,
+  stores,
+  trackingEvents,
+  users,
+  variants,
+} from "./schema/index.ts";
 
 interface SeedShipmentInput {
   trackingNumber: string;
@@ -116,6 +129,238 @@ const sampleShipments: SeedShipmentInput[] = [
   },
 ];
 
+interface SeedRichMartProduct {
+  slug: string;
+  name: string;
+  description: string;
+  collectionSlug: "electronics-tech" | "home-everyday" | "travel-gear";
+  priceCents: number;
+  inventory: number;
+  variantName: string;
+  sku: string;
+}
+
+const richMartCollections = [
+  {
+    slug: "electronics-tech",
+    name: "Electronics & Tech",
+    description: "Fast chargers, audio, and workspace accessories.",
+  },
+  {
+    slug: "home-everyday",
+    name: "Home & Everyday",
+    description: "Minimalist daily essentials for home and office.",
+  },
+  {
+    slug: "travel-gear",
+    name: "Travel & Logistics Gear",
+    description: "Commuter backpacks, parcel scales, and travel accessories.",
+  },
+] as const;
+
+const richMartProducts: SeedRichMartProduct[] = [
+  {
+    slug: "braided-usb-c-cable-2m",
+    name: "Braided USB-C Fast Charge Cable (2m)",
+    description:
+      "Durable 100W nylon-braided USB-C cable built for laptops, tablets, and phones.",
+    collectionSlug: "electronics-tech",
+    priceCents: 1900,
+    inventory: 45,
+    variantName: "2m Matte Black",
+    sku: "RM-CBL-2M",
+  },
+  {
+    slug: "digital-luggage-scale",
+    name: "Rich Logistics Digital Parcel & Luggage Scale",
+    description:
+      "Compact 50 kg digital hanging scale with backlit LCD for accurate parcel weight checks.",
+    collectionSlug: "travel-gear",
+    priceCents: 2400,
+    inventory: 32,
+    variantName: "Standard",
+    sku: "RL-SCL-50",
+  },
+  {
+    slug: "insulated-commuter-tumbler",
+    name: "Insulated Commuter Tumbler 600ml",
+    description:
+      "Double-wall stainless steel tumbler that keeps drinks cold for 18 hours or hot for 8 hours.",
+    collectionSlug: "home-everyday",
+    priceCents: 2900,
+    inventory: 28,
+    variantName: "Slate Gray",
+    sku: "RM-TMB-600",
+  },
+  {
+    slug: "usb-c-gan-charger-65w",
+    name: "RichMart 65W GaN USB-C Charger",
+    description:
+      "Compact 3-port GaN wall adapter with dual USB-C PD and AU plug.",
+    collectionSlug: "electronics-tech",
+    priceCents: 3900,
+    inventory: 40,
+    variantName: "65W White",
+    sku: "RM-GAN-65",
+  },
+  {
+    slug: "ergonomic-laptop-stand",
+    name: "Aluminum Ergonomic Laptop Stand",
+    description:
+      "Foldable anodized aluminum riser compatible with 13 to 16 inch laptops.",
+    collectionSlug: "home-everyday",
+    priceCents: 4900,
+    inventory: 19,
+    variantName: "Silver",
+    sku: "RM-STD-AL",
+  },
+  {
+    slug: "smart-desk-lamp",
+    name: "Minimalist LED Desk Lamp",
+    description:
+      "Stepless dimming architectural desk lamp with warm-to-daylight color control.",
+    collectionSlug: "home-everyday",
+    priceCents: 6400,
+    inventory: 15,
+    variantName: "Matte Black",
+    sku: "RM-LMP-LED",
+  },
+  {
+    slug: "noise-canceling-earbuds",
+    name: "Aura Wireless ANC Earbuds",
+    description:
+      "Active noise cancellation earbuds with 30-hour USB-C charging case and IPX5 rating.",
+    collectionSlug: "electronics-tech",
+    priceCents: 8900,
+    inventory: 22,
+    variantName: "Obsidian",
+    sku: "RM-ANC-01",
+  },
+  {
+    slug: "carry-on-tech-backpack",
+    name: "Weatherproof 28L Commuter Backpack",
+    description:
+      "Water-resistant everyday carry pack with padded 16-inch laptop sleeve and luggage pass-through.",
+    collectionSlug: "travel-gear",
+    priceCents: 11900,
+    inventory: 14,
+    variantName: "Charcoal 28L",
+    sku: "RM-BPK-28",
+  },
+];
+
+/** Idempotently seeds the RichMart flagship store, collections, products, and shipping rates. */
+export async function seedRichMartStore(db: Database) {
+  const [existing] = await db
+    .select({ id: stores.id })
+    .from(stores)
+    .where(eq(stores.slug, "richmart"))
+    .limit(1);
+
+  if (existing) {
+    return { created: false, storeId: existing.id, productCount: 0 };
+  }
+
+  const ownerId = process.env.SEED_OWNER_ID?.trim() || "user_seed";
+  await db
+    .insert(users)
+    .values({
+      id: ownerId,
+      email: "demo@richmart.local",
+      name: "RichMart Demo",
+    })
+    .onConflictDoNothing();
+
+  const [store] = await db
+    .insert(stores)
+    .values({
+      slug: "richmart",
+      name: "RichMart",
+      description:
+        "Everyday tech, home essentials, and travel gear shipped fast with Rich Logistics.",
+      ownerId,
+      defaultLocale: "en",
+      locales: ["en"],
+      country: "au",
+      currency: "aud",
+      isDemo: true,
+      style: "plain",
+      colorMode: "system",
+    })
+    .returning({ id: stores.id });
+
+  if (!store) {
+    throw new Error("Failed to seed RichMart store.");
+  }
+
+  const collectionIds = new Map<string, string>();
+  for (const [position, col] of richMartCollections.entries()) {
+    const [createdCol] = await db
+      .insert(collections)
+      .values({ storeId: store.id, position })
+      .returning({ id: collections.id });
+    if (!createdCol) continue;
+
+    await db.insert(collectionTranslations).values({
+      collectionId: createdCol.id,
+      storeId: store.id,
+      locale: "en",
+      name: col.name,
+      description: col.description,
+      slug: col.slug,
+    });
+    collectionIds.set(col.slug, createdCol.id);
+  }
+
+  let productCount = 0;
+  for (const [position, item] of richMartProducts.entries()) {
+    const [createdProduct] = await db
+      .insert(products)
+      .values({ storeId: store.id, status: "active" })
+      .returning({ id: products.id });
+    if (!createdProduct) continue;
+
+    await db.insert(productTranslations).values({
+      productId: createdProduct.id,
+      storeId: store.id,
+      locale: "en",
+      name: item.name,
+      description: item.description,
+      slug: item.slug,
+    });
+
+    await db.insert(variants).values({
+      productId: createdProduct.id,
+      storeId: store.id,
+      name: item.variantName,
+      sku: item.sku,
+      price: item.priceCents,
+      inventory: item.inventory,
+      position: 0,
+    });
+
+    const collectionId = collectionIds.get(item.collectionSlug);
+    if (collectionId) {
+      await db.insert(productCollections).values({
+        collectionId,
+        productId: createdProduct.id,
+        storeId: store.id,
+        position,
+      });
+    }
+
+    productCount += 1;
+  }
+
+  await db.insert(shippingRates).values([
+    { storeId: store.id, name: "Rich Logistics Standard", amount: 895 },
+    { storeId: store.id, name: "Rich Logistics Express", amount: 1495 },
+    { storeId: store.id, name: "Rich Logistics Overnight", amount: 2495 },
+  ]);
+
+  return { created: true, storeId: store.id, productCount };
+}
+
 /** Idempotently seeds sample Rich Logistics shipments and tracking timelines. */
 export async function seedRichLogisticsShipments(db: Database) {
   const existingOrders = await db
@@ -176,14 +421,20 @@ if (isMain) {
   const connectionString =
     process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!connectionString) {
-    throw new Error("DATABASE_URL is required to seed Rich Logistics data.");
+    throw new Error("DATABASE_URL is required to seed RichMart data.");
   }
 
   const db = createDb(connectionString);
   try {
-    const result = await seedRichLogisticsShipments(db);
+    const storeResult = await seedRichMartStore(db);
     console.log(
-      `Seeded Rich Logistics shipments: ${result.inserted} new (${result.total} total samples).`,
+      storeResult.created
+        ? `Seeded RichMart flagship store (/s/richmart) with ${storeResult.productCount} products.`
+        : "RichMart flagship store (/s/richmart) already exists.",
+    );
+    const shipmentResult = await seedRichLogisticsShipments(db);
+    console.log(
+      `Seeded Rich Logistics shipments: ${shipmentResult.inserted} new (${shipmentResult.total} total samples).`,
     );
   } finally {
     await db.$client.end();

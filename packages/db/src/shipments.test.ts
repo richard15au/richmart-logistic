@@ -4,7 +4,10 @@ import { after, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 
 import { chatMessages, chatSessions } from "./schema/index.ts";
-import { seedRichLogisticsShipments } from "./seed-richmart.ts";
+import {
+  seedRichLogisticsShipments,
+  seedRichMartStore,
+} from "./seed-richmart.ts";
 import {
   getShipmentByTrackingNumber,
   listShipments,
@@ -70,5 +73,14 @@ describe("rich logistics shipments and chat schema", () => {
       .from(chatMessages)
       .where(eq(chatMessages.sessionId, session.id));
     assert.equal(rows.length, 2);
+  });
+
+  test("seeds the RichMart flagship store and everyday catalog idempotently", async () => {
+    const first = await seedRichMartStore(db);
+    assert.equal(first.created, true);
+    assert.equal(first.productCount, 8);
+
+    const second = await seedRichMartStore(db);
+    assert.equal(second.created, false);
   });
 });

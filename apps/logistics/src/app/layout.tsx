@@ -5,6 +5,7 @@ import { ExternalLink, Truck } from "lucide-react";
 import Link from "next/link";
 
 import { RichChatWidget } from "@/components/rich-chat-widget";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   title: { default: "Rich Logistics", template: "%s · Rich Logistics" },
@@ -28,7 +29,11 @@ export default function LogisticsLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark font-sans antialiased">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className="dark font-sans antialiased"
+    >
       <body className="flex min-h-dvh flex-col bg-background text-foreground">
         <header className="border-b bg-card/60 backdrop-blur-sm">
           <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -57,6 +62,7 @@ export default function LogisticsLayout({
               >
                 Rate calculator
               </Link>
+              <ThemeToggle />
               <a
                 href={richMartUrl}
                 target="_blank"

@@ -9,32 +9,32 @@ import {
 import { landingSupportingLine } from "@/lib/site";
 import { getRootDomain } from "@/lib/tenancy";
 
-const headline = "A store of your own.";
-const storeName = "Kickflip Supply";
-const storeHeadline = "Decks pressed for street.";
+const headline = "Shop everyday essentials.";
+const storeName = "RichMart";
+const storeHeadline = "Tech, home & travel gear.";
 const storeProducts = [
-  { name: "Classic Deck", price: "$59.99" },
-  { name: "Street Wheels", price: "$34.99" },
-  { name: "Hollow Trucks", price: "$64.99" },
+  { name: "65W GaN Charger", price: "$39.00" },
+  { name: "Commuter Tumbler", price: "$29.00" },
+  { name: "ANC Earbuds", price: "$89.00" },
 ];
 const productText = storeProducts
   .map((product) => `${product.name}${product.price}`)
   .join("");
 
-export const alt = `Skateshop. ${headline} ${landingSupportingLine}`;
+export const alt = `RichMart. ${headline} ${landingSupportingLine}`;
 export const size = ogSize;
 export const contentType = "image/png";
 
 function getDisplayDomain() {
   const rootDomain = getRootDomain();
-  return rootDomain === "localhost" ? "skateshop.dev" : rootDomain;
+  return rootDomain === "localhost" ? "richmart.vercel.app" : rootDomain;
 }
 
 export default async function Image() {
-  const address = `kickflip.${getDisplayDomain()}`;
+  const address = `${getDisplayDomain()}/s/richmart`;
   const loadedFonts = await loadOgFonts([
     [fonts.regular, `${headline}${landingSupportingLine}${productText}`],
-    [fonts.medium, `skateshop${storeName}${storeHeadline}K${productText}`],
+    [fonts.medium, `RichMart${storeName}${storeHeadline}R${productText}`],
     [fonts.mono, address],
   ]);
 
@@ -59,17 +59,23 @@ export default async function Image() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <svg width={36} height={36} viewBox="0 0 22 22">
+          <svg width={36} height={36} viewBox="0 0 24 24" fill="none">
+            <path
+              d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8"
+              stroke={colors.foreground}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
             <rect
-              x="1"
-              y="7"
-              width="20"
-              height="8"
-              rx="4"
+              x="4"
+              y="8"
+              width="16"
+              height="13"
+              rx="3.5"
               fill={colors.foreground}
             />
-            <circle cx="6" cy="18.5" r="2" fill={colors.coping} />
-            <circle cx="16" cy="18.5" r="2" fill={colors.coping} />
+            <circle cx="9.25" cy="12.5" r="1.25" fill={colors.background} />
+            <circle cx="14.75" cy="12.5" r="1.25" fill={colors.background} />
           </svg>
           <span
             style={{
@@ -79,7 +85,7 @@ export default async function Image() {
               letterSpacing: -0.9,
             }}
           >
-            skateshop
+            RichMart
           </span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>

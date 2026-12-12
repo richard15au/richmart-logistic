@@ -17,17 +17,23 @@ export default function AppleIcon() {
         backgroundColor: ogColors.foreground,
       }}
     >
-      <svg width={124} height={124} viewBox="0 0 22 22">
+      <svg width={124} height={124} viewBox="0 0 24 24" fill="none">
+        <path
+          d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8"
+          stroke={ogColors.background}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
         <rect
-          x="1"
-          y="5.25"
-          width="20"
-          height="8"
-          rx="4"
+          x="4"
+          y="8"
+          width="16"
+          height="13"
+          rx="3.5"
           fill={ogColors.background}
         />
-        <circle cx="6" cy="16.75" r="2" fill={ogColors.coping} />
-        <circle cx="16" cy="16.75" r="2" fill={ogColors.coping} />
+        <circle cx="9.25" cy="12.5" r="1.25" fill={ogColors.foreground} />
+        <circle cx="14.75" cy="12.5" r="1.25" fill={ogColors.foreground} />
       </svg>
     </div>,
     size,

@@ -58,51 +58,99 @@ function getClientIp(request: Request) {
   return request.headers.get("x-real-ip") ?? "local";
 }
 
+function getCorsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get("origin");
+  if (!origin) return {};
+
+  const allowed = new Set<string>([
+    "https://richlogistics.vercel.app",
+    "http://localhost:3001",
+    "http://localhost:3000",
+  ]);
+  const configured = process.env.NEXT_PUBLIC_LOGISTICS_URL?.trim();
+  if (configured) {
+    try {
+      allowed.add(new URL(configured).origin);
+    } catch {
+      // Ignore malformed env URL.
+    }
+  }
+
+  if (!allowed.has(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
+}
+
 function sseFrame(event: string, data: Record<string, unknown>) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
+export function OPTIONS(request: Request) {
+  return new Response(null, {
+    status: 204,
+    headers: getCorsHeaders(request),
+  });
+}
+
 export async function GET(request: Request) {
+  const cors = getCorsHeaders(request);
   const { searchParams } = new URL(request.url);
   const rawSessionId = searchParams.get("sessionId");
   const parsed = z.string().uuid().safeParse(rawSessionId);
 
   if (!parsed.success) {
-    return NextResponse.json({ sessionId: null, messages: [] });
+    return NextResponse.json(
+      { sessionId: null, messages: [] },
+      { headers: cors },
+    );
   }
 
   try {
     const db = await getDb();
     const session = await getChatSession(db, parsed.data);
     if (!session) {
-      return NextResponse.json({ sessionId: null, messages: [] });
+      return NextResponse.json(
+        { sessionId: null, messages: [] },
+        { headers: cors },
+      );
     }
     const messages = await getChatSessionMessages(db, session.id);
-    return NextResponse.json({
-      sessionId: session.id,
-      messages: messages
-        .filter((msg) => msg.role === "user" || msg.role === "assistant")
-        .map((msg) => ({
-          id: msg.id,
-          role: msg.role,
-          content: msg.content,
-          citations: Array.isArray(msg.metadata?.citations)
-            ? msg.metadata.citations
-            : [],
-          createdAt: msg.createdAt.toISOString(),
-        })),
-    });
+    return NextResponse.json(
+      {
+        sessionId: session.id,
+        messages: messages
+          .filter((msg) => msg.role === "user" || msg.role === "assistant")
+          .map((msg) => ({
+            id: msg.id,
+            role: msg.role,
+            content: msg.content,
+            citations: Array.isArray(msg.metadata?.citations)
+              ? msg.metadata.citations
+              : [],
+            createdAt: msg.createdAt.toISOString(),
+          })),
+      },
+      { headers: cors },
+    );
   } catch {
-    return NextResponse.json({ sessionId: null, messages: [] });
+    return NextResponse.json(
+      { sessionId: null, messages: [] },
+      { headers: cors },
+    );
   }
 }
 
 export async function POST(request: Request) {
+  const cors = getCorsHeaders(request);
   const ip = getClientIp(request);
   if (!checkRateLimit(ip)) {
     return NextResponse.json(
       { error: "Too many chat requests. Please wait a moment and try again." },
-      { status: 429, headers: { "Retry-After": "60" } },
+      { status: 429, headers: { "Retry-After": "60", ...cors } },
     );
   }
 
@@ -112,7 +160,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON request body." },
-      { status: 400 },
+      { status: 400, headers: cors },
     );
   }
 
@@ -120,7 +168,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? "Invalid request." },
-      { status: 400 },
+      { status: 400, headers: cors },
     );
   }
 
@@ -130,7 +178,7 @@ export async function POST(request: Request) {
         error:
           "Amazon Bedrock is not configured yet. Set AWS_REGION, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY in apps/web/.env.local.",
       },
-      { status: 503 },
+      { status: 503, headers: cors },
     );
   }
 
@@ -293,6 +341,7 @@ export async function POST(request: Request) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      ...cors,
     },
   });
 }

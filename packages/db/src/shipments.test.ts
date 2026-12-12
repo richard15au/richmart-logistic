@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, describe, test } from "node:test";
 
 import { eq } from "drizzle-orm";
 
-import { chatMessages, chatSessions } from "./schema/index.ts";
+import { chatMessages, chatSessions, variants } from "./schema/index.ts";
 import {
   seedRichLogisticsShipments,
   seedRichMartStore,
 } from "./seed-richmart.ts";
 import {
+  createDemoOrderWithShipment,
+  getShipmentByOrderId,
   getShipmentByTrackingNumber,
   listShipments,
 } from "./shipments.ts";
@@ -85,5 +88,36 @@ describe("rich logistics shipments and chat schema", () => {
     assert.equal(second.created, false);
     assert.equal(second.productsInserted, 0);
     assert.equal(second.imagesInserted, 0);
+
+    const [variant] = await db
+      .select()
+      .from(variants)
+      .where(eq(variants.storeId, first.storeId))
+      .limit(1);
+    assert.ok(variant);
+
+    const demoOrderId = randomUUID();
+    const placed = await createDemoOrderWithShipment(db, {
+      orderId: demoOrderId,
+      storeId: first.storeId,
+      locale: "en",
+      currency: "aud",
+      shippingTotal: 895,
+      items: [
+        {
+          variantId: variant.id,
+          productName: "Demo Item",
+          variantName: variant.name,
+          unitPrice: variant.price,
+          quantity: 1,
+        },
+      ],
+    });
+    assert.ok(placed);
+    assert.ok(placed.trackingNumber.startsWith("RL-"));
+
+    const linked = await getShipmentByOrderId(db, demoOrderId);
+    assert.equal(linked?.trackingNumber, placed.trackingNumber);
+    assert.equal(linked?.events.length, 1);
   });
 });

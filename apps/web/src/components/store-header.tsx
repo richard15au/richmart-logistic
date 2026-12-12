@@ -14,6 +14,7 @@ import {
 } from "@/components/store-header-nav";
 import { StoreMobileMenu } from "@/components/store-mobile-menu";
 import { StoreSearch } from "@/components/store-search";
+import { StoreThemeToggle } from "@/components/store-theme";
 import { getCartCount } from "@/lib/cart-cookie";
 import { getTranslator, messages } from "@/lib/i18n";
 import { getLanguageLinks } from "@/lib/language-links";
@@ -125,6 +126,7 @@ export async function StoreHeader({
         <StoreHeaderNav label={t("store.navigation")} links={navLinks} />
 
         <div className="ms-auto -me-2.5 flex shrink-0 items-center gap-0.5 md:gap-1">
+          <StoreThemeToggle />
           <StoreSearch
             suggestionsUrl={storefront.href("/meta/search")}
             searchHref={storefront.href(searchPath)}

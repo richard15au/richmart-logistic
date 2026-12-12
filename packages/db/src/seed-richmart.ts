@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { Database } from "./index.ts";
 import type { ShipmentStatus } from "./schema/index.ts";
@@ -11,6 +11,7 @@ import {
   collectionTranslations,
   orders,
   productCollections,
+  productImages,
   products,
   productTranslations,
   shipments,
@@ -193,6 +194,28 @@ const richMartProducts: SeedRichMartProduct[] = [
     sku: "RM-TMB-600",
   },
   {
+    slug: "tech-organizer-pouch",
+    name: "Compact Tech & Cable Organizer Pouch",
+    description:
+      "Structured water-resistant travel pouch with elastic loops for chargers, SSDs, and cables.",
+    collectionSlug: "travel-gear",
+    priceCents: 3200,
+    inventory: 36,
+    variantName: "Charcoal",
+    sku: "RM-PCH-01",
+  },
+  {
+    slug: "wireless-charging-pad",
+    name: "MagSnap 15W Wireless Charging Pad",
+    description:
+      "Ultra-slim magnetic Qi2 charging pad with woven fabric finish and braided USB-C lead.",
+    collectionSlug: "electronics-tech",
+    priceCents: 3400,
+    inventory: 30,
+    variantName: "Slate",
+    sku: "RM-QIP-15",
+  },
+  {
     slug: "usb-c-gan-charger-65w",
     name: "RichMart 65W GaN USB-C Charger",
     description:
@@ -204,6 +227,17 @@ const richMartProducts: SeedRichMartProduct[] = [
     sku: "RM-GAN-65",
   },
   {
+    slug: "packing-cubes-set",
+    name: "Compression Travel Packing Cubes (4-Pack)",
+    description:
+      "Breathable ripstop nylon compression cubes designed to save 40% carry-on space.",
+    collectionSlug: "travel-gear",
+    priceCents: 4400,
+    inventory: 25,
+    variantName: "Sage & Charcoal",
+    sku: "RM-CUB-04",
+  },
+  {
     slug: "ergonomic-laptop-stand",
     name: "Aluminum Ergonomic Laptop Stand",
     description:
@@ -213,6 +247,17 @@ const richMartProducts: SeedRichMartProduct[] = [
     inventory: 19,
     variantName: "Silver",
     sku: "RM-STD-AL",
+  },
+  {
+    slug: "ceramic-pour-over-kettle",
+    name: "Matte Black Pour-Over Kettle 900ml",
+    description:
+      "Precision gooseneck electric kettle with walnut handle accent and fast-boil base.",
+    collectionSlug: "home-everyday",
+    priceCents: 5800,
+    inventory: 18,
+    variantName: "900ml Matte Black",
+    sku: "RM-KTL-900",
   },
   {
     slug: "smart-desk-lamp",
@@ -249,52 +294,70 @@ const richMartProducts: SeedRichMartProduct[] = [
   },
 ];
 
-/** Idempotently seeds the RichMart flagship store, collections, products, and shipping rates. */
+/** Idempotently seeds or updates the RichMart flagship store, catalog, and product photos. */
 export async function seedRichMartStore(db: Database) {
-  const [existing] = await db
+  let [store] = await db
     .select({ id: stores.id })
     .from(stores)
     .where(eq(stores.slug, "richmart"))
     .limit(1);
 
-  if (existing) {
-    return { created: false, storeId: existing.id, productCount: 0 };
-  }
-
-  const ownerId = process.env.SEED_OWNER_ID?.trim() || "user_seed";
-  await db
-    .insert(users)
-    .values({
-      id: ownerId,
-      email: "demo@richmart.local",
-      name: "RichMart Demo",
-    })
-    .onConflictDoNothing();
-
-  const [store] = await db
-    .insert(stores)
-    .values({
-      slug: "richmart",
-      name: "RichMart",
-      description:
-        "Everyday tech, home essentials, and travel gear shipped fast with Rich Logistics.",
-      ownerId,
-      defaultLocale: "en",
-      locales: ["en"],
-      country: "au",
-      currency: "aud",
-      isDemo: true,
-      style: "plain",
-      colorMode: "system",
-    })
-    .returning({ id: stores.id });
-
+  let created = false;
   if (!store) {
-    throw new Error("Failed to seed RichMart store.");
+    const ownerId = process.env.SEED_OWNER_ID?.trim() || "user_seed";
+    await db
+      .insert(users)
+      .values({
+        id: ownerId,
+        email: "demo@richmart.local",
+        name: "RichMart Demo",
+      })
+      .onConflictDoNothing();
+
+    const [insertedStore] = await db
+      .insert(stores)
+      .values({
+        slug: "richmart",
+        name: "RichMart",
+        description:
+          "Everyday tech, home essentials, and travel gear shipped fast with Rich Logistics.",
+        ownerId,
+        defaultLocale: "en",
+        locales: ["en"],
+        country: "au",
+        currency: "aud",
+        isDemo: true,
+        style: "plain",
+        colorMode: "system",
+      })
+      .returning({ id: stores.id });
+
+    if (!insertedStore) {
+      throw new Error("Failed to seed RichMart store.");
+    }
+    store = insertedStore;
+    created = true;
   }
 
   const collectionIds = new Map<string, string>();
   for (const [position, col] of richMartCollections.entries()) {
+    const [existingCol] = await db
+      .select({ collectionId: collectionTranslations.collectionId })
+      .from(collectionTranslations)
+      .where(
+        and(
+          eq(collectionTranslations.storeId, store.id),
+          eq(collectionTranslations.locale, "en"),
+          eq(collectionTranslations.slug, col.slug),
+        ),
+      )
+      .limit(1);
+
+    if (existingCol) {
+      collectionIds.set(col.slug, existingCol.collectionId);
+      continue;
+    }
+
     const [createdCol] = await db
       .insert(collections)
       .values({ storeId: store.id, position })
@@ -312,53 +375,107 @@ export async function seedRichMartStore(db: Database) {
     collectionIds.set(col.slug, createdCol.id);
   }
 
-  let productCount = 0;
+  let productsInserted = 0;
+  let imagesInserted = 0;
+
   for (const [position, item] of richMartProducts.entries()) {
-    const [createdProduct] = await db
-      .insert(products)
-      .values({ storeId: store.id, status: "active" })
-      .returning({ id: products.id });
-    if (!createdProduct) continue;
+    const [existingTranslation] = await db
+      .select({ productId: productTranslations.productId })
+      .from(productTranslations)
+      .where(
+        and(
+          eq(productTranslations.storeId, store.id),
+          eq(productTranslations.locale, "en"),
+          eq(productTranslations.slug, item.slug),
+        ),
+      )
+      .limit(1);
 
-    await db.insert(productTranslations).values({
-      productId: createdProduct.id,
-      storeId: store.id,
-      locale: "en",
-      name: item.name,
-      description: item.description,
-      slug: item.slug,
-    });
+    let productId = existingTranslation?.productId;
 
-    await db.insert(variants).values({
-      productId: createdProduct.id,
-      storeId: store.id,
-      name: item.variantName,
-      sku: item.sku,
-      price: item.priceCents,
-      inventory: item.inventory,
-      position: 0,
-    });
+    if (!productId) {
+      const [createdProduct] = await db
+        .insert(products)
+        .values({ storeId: store.id, status: "active" })
+        .returning({ id: products.id });
+      if (!createdProduct) continue;
 
-    const collectionId = collectionIds.get(item.collectionSlug);
-    if (collectionId) {
-      await db.insert(productCollections).values({
-        collectionId,
-        productId: createdProduct.id,
+      productId = createdProduct.id;
+
+      await db.insert(productTranslations).values({
+        productId,
         storeId: store.id,
-        position,
+        locale: "en",
+        name: item.name,
+        description: item.description,
+        slug: item.slug,
       });
+
+      await db.insert(variants).values({
+        productId,
+        storeId: store.id,
+        name: item.variantName,
+        sku: item.sku,
+        price: item.priceCents,
+        inventory: item.inventory,
+        position: 0,
+      });
+
+      const collectionId = collectionIds.get(item.collectionSlug);
+      if (collectionId) {
+        await db.insert(productCollections).values({
+          collectionId,
+          productId,
+          storeId: store.id,
+          position,
+        });
+      }
+
+      productsInserted += 1;
     }
 
-    productCount += 1;
+    const imageKey = `richmart/${item.slug}.jpg`;
+    const insertedImage = await db
+      .insert(productImages)
+      .values({
+        productId,
+        storeId: store.id,
+        key: imageKey,
+        url: `/images/richmart/${item.slug}.jpg`,
+        alt: item.name,
+        position: 0,
+        width: 1024,
+        height: 1024,
+      })
+      .onConflictDoNothing()
+      .returning({ id: productImages.id });
+
+    if (insertedImage.length > 0) {
+      imagesInserted += 1;
+    }
   }
 
-  await db.insert(shippingRates).values([
-    { storeId: store.id, name: "Rich Logistics Standard", amount: 895 },
-    { storeId: store.id, name: "Rich Logistics Express", amount: 1495 },
-    { storeId: store.id, name: "Rich Logistics Overnight", amount: 2495 },
-  ]);
+  const existingRates = await db
+    .select({ id: shippingRates.id })
+    .from(shippingRates)
+    .where(eq(shippingRates.storeId, store.id))
+    .limit(1);
 
-  return { created: true, storeId: store.id, productCount };
+  if (existingRates.length === 0) {
+    await db.insert(shippingRates).values([
+      { storeId: store.id, name: "Rich Logistics Standard", amount: 895 },
+      { storeId: store.id, name: "Rich Logistics Express", amount: 1495 },
+      { storeId: store.id, name: "Rich Logistics Overnight", amount: 2495 },
+    ]);
+  }
+
+  return {
+    created,
+    storeId: store.id,
+    productsInserted,
+    imagesInserted,
+    totalProducts: richMartProducts.length,
+  };
 }
 
 /** Idempotently seeds sample Rich Logistics shipments and tracking timelines. */
@@ -428,9 +545,7 @@ if (isMain) {
   try {
     const storeResult = await seedRichMartStore(db);
     console.log(
-      storeResult.created
-        ? `Seeded RichMart flagship store (/s/richmart) with ${storeResult.productCount} products.`
-        : "RichMart flagship store (/s/richmart) already exists.",
+      `RichMart store (/s/richmart): ${storeResult.productsInserted} new products, ${storeResult.imagesInserted} new images (${storeResult.totalProducts} total).`,
     );
     const shipmentResult = await seedRichLogisticsShipments(db);
     console.log(

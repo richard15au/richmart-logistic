@@ -78,9 +78,12 @@ describe("rich logistics shipments and chat schema", () => {
   test("seeds the RichMart flagship store and everyday catalog idempotently", async () => {
     const first = await seedRichMartStore(db);
     assert.equal(first.created, true);
-    assert.equal(first.productCount, 8);
+    assert.equal(first.productsInserted, 12);
+    assert.equal(first.imagesInserted, 12);
 
     const second = await seedRichMartStore(db);
     assert.equal(second.created, false);
+    assert.equal(second.productsInserted, 0);
+    assert.equal(second.imagesInserted, 0);
   });
 });

@@ -1,326 +1,247 @@
-import { Show } from "@clerk/nextjs";
 import { Button, buttonVariants } from "@skateshop/ui/components/button";
+import { MAIN_CONTENT_ID } from "@skateshop/ui/components/skip-nav";
 import { cn } from "@skateshop/ui/lib/utils";
+import {
+  ArrowRight,
+  Package,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+} from "lucide-react";
 import Link from "next/link";
 
-import { BrowserFrame } from "@/components/landing/browser-frame";
-import { DashboardPreview } from "@/components/landing/dashboard-preview";
-import { kickflipPreview } from "@/components/landing/demo-stores";
-import {
-  AddressPreview,
-  CheckoutPreview,
-  LanguagePreview,
-} from "@/components/landing/feature-previews";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import {
-  githubUrl,
   LandingHeader,
   lightPillClassName,
   pillClassName,
 } from "@/components/landing/landing-header";
-import {
-  PayoutPreview,
-  StockPreview,
-} from "@/components/landing/money-previews";
 import { StoreLink } from "@/components/landing/store-link";
-import { StorePreview } from "@/components/landing/store-preview";
 import { demoStoreSlug, landingSupportingLine } from "@/lib/site";
-import { getRootDomain } from "@/lib/tenancy";
+
+const sampleShipments = [
+  {
+    code: "RL-10001",
+    route: "Melbourne VIC → Sydney NSW",
+    status: "In transit",
+  },
+  {
+    code: "RL-10002",
+    route: "Sydney NSW → Brisbane QLD",
+    status: "Delivered",
+  },
+  {
+    code: "RL-10003",
+    route: "Perth WA → Adelaide SA",
+    status: "Out for delivery",
+  },
+] as const;
+
+const capabilities = [
+  {
+    icon: ShoppingBag,
+    title: "RichMart Storefront",
+    detail:
+      "Browse everyday tech, home essentials, and travel gear with real-time pricing, collections, and cart support.",
+    cta: "Browse catalog",
+    href: `/s/${demoStoreSlug}`,
+  },
+  {
+    icon: Truck,
+    title: "Rich Logistics Tracking",
+    detail:
+      "End-to-end parcel visibility from fulfillment center to front door, backed by PostgreSQL and Drizzle ORM.",
+    cta: "Track RL-10001",
+    href: "/track?code=RL-10001",
+  },
+  {
+    icon: Sparkles,
+    title: "Amazon Bedrock Assistant",
+    detail:
+      "Streaming Nova Lite chat with live database tool calling, Titan v2 policy RAG with citations, and optional Guardrails.",
+    cta: "Open Ask RichMart below",
+    href: "#assistant",
+  },
+] as const;
 
 const stack = [
-  { name: "Next.js", detail: "Stores, dashboard and this page in one app" },
-  { name: "Postgres and Drizzle", detail: "Every row scoped to its store" },
-  { name: "Stripe Connect", detail: "One Stripe account per store" },
-  { name: "Clerk", detail: "Sign-in for sellers, guest checkout for buyers" },
-];
+  {
+    name: "Next.js App Router",
+    detail: "Storefront, tracking portal, and streaming SSE API in one app",
+  },
+  {
+    name: "Supabase & Drizzle",
+    detail: "Products, orders, Rich Logistics shipments, and chat history",
+  },
+  {
+    name: "Amazon Bedrock",
+    detail: "Nova Lite ConverseStream, tool calling, and Titan Embeddings v2",
+  },
+  {
+    name: "Guardrails & RAG",
+    detail: "Grounded policy citations and Free-Plan-safe architecture",
+  },
+] as const;
 
-function getDisplayDomain() {
-  const rootDomain = getRootDomain();
-  return rootDomain === "localhost" ? "skateshop.dev" : rootDomain;
-}
-
-function SectionHeading({
-  id,
-  lead,
-  rest,
-}: {
-  id: string;
-  lead: string;
-  rest: string;
-}) {
+export default function HomePage() {
   return (
-    <h2
-      id={id}
-      className="max-w-205 text-[26px]/8 font-[450] tracking-[-0.04em] text-pretty sm:text-[40px]/11 sm:tracking-tighter"
-    >
-      {lead} <span className="text-muted-foreground">{rest}</span>
-    </h2>
-  );
-}
-
-function OpenStoreButton({ className }: { className?: string }) {
-  const hasClerk = Boolean(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() &&
-      process.env.CLERK_SECRET_KEY?.trim(),
-  );
-
-  if (!hasClerk) {
-    return (
-      <Button
-        size="lg"
-        className={cn(pillClassName, className)}
-        render={<Link href="/track" />}
-      >
-        Track a parcel
-      </Button>
-    );
-  }
-
-  return (
-    <>
-      <Show when="signed-out">
-        <Button
-          size="lg"
-          className={cn(pillClassName, className)}
-          render={<Link href="/sign-up" />}
-        >
-          Open a store
-        </Button>
-      </Show>
-      <Show when="signed-in">
-        <Button
-          size="lg"
-          className={cn(pillClassName, className)}
-          render={<Link href="/dashboard" />}
-        >
-          Go to your stores
-        </Button>
-      </Show>
-    </>
-  );
-}
-
-function FeatureCell({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-8 border-b bg-background p-6 last:border-b-0 sm:p-8 md:border-e md:border-b-0 md:last:border-e-0">
-      <p className="text-base/6 font-[450] tracking-[-0.02em] text-pretty">
-        {title} <span className="text-muted-foreground">{detail}</span>
-      </p>
-      <div className="mt-auto">{children}</div>
-    </div>
-  );
-}
-
-export default function Page() {
-  const domain = getDisplayDomain();
-
-  return (
-    <>
+    <div className="flex min-h-dvh flex-col bg-background">
       <LandingHeader />
-      <main className="overflow-x-clip">
-        <section
-          aria-labelledby="hero-heading"
-          className="mx-auto flex max-w-300 flex-col items-center px-4 pt-20 text-center sm:px-6 sm:pt-32 lg:pt-40"
-        >
-          <h1
-            id="hero-heading"
-            className="max-w-75 text-[56px]/[56px] font-normal tracking-[-0.06em] text-balance sm:max-w-none sm:text-[88px]/[88px]"
-          >
-            A store of your own
+
+      <main id={MAIN_CONTENT_ID} className="flex-1">
+        <section className="mx-auto max-w-300 px-4 pt-16 pb-14 sm:px-6 sm:pt-24 sm:pb-20">
+          <div className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+            <Sparkles className="size-3.5 text-foreground" />
+            RichMart Commerce + Rich Logistics + Amazon Bedrock
+          </div>
+
+          <h1 className="mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl sm:leading-[1.05]">
+            Shop everyday essentials. Track every parcel in real time.
           </h1>
-          <p className="mt-5 max-w-130 text-base/6 tracking-[-0.01em] text-pretty text-muted-foreground sm:text-lg/7">
+
+          <p className="mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
             {landingSupportingLine}
           </p>
-          <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <OpenStoreButton />
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <StoreLink
               slug={demoStoreSlug}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                pillClassName,
-                lightPillClassName,
-              )}
+              className={cn(buttonVariants({ size: "lg" }), pillClassName)}
             >
-              See a demo store
+              Shop RichMart
+              <ArrowRight className="size-4" />
             </StoreLink>
+            <Button
+              variant="outline"
+              size="lg"
+              className={cn(pillClassName, lightPillClassName)}
+              render={<Link href="/track" />}
+            >
+              <Package className="size-4" />
+              Track a parcel
+            </Button>
           </div>
         </section>
 
-        <section
-          aria-labelledby="storefront-heading"
-          className="mx-auto flex max-w-300 flex-col gap-10 px-4 pt-28 sm:gap-14 sm:px-6 sm:pt-40"
-        >
-          <SectionHeading
-            id="storefront-heading"
-            lead="A storefront that is ready to sell."
-            rest="Pick a colour and a headline, add products, and share the address. Buyers check out without an account."
-          />
-          <BrowserFrame
-            address={`kickflip.${domain}`}
-            label="Kickflip Supply, a demo store on its own subdomain, selling decks, wheels and hardware in US dollars."
-          >
-            <StorePreview
-              store={kickflipPreview}
-              imageSizes="(min-width: 1200px) 270px, (min-width: 640px) 24vw, 45vw"
-              isAboveFold
-            />
-          </BrowserFrame>
-          <div className="grid overflow-hidden rounded-xl shadow-edge md:grid-cols-3">
-            <FeatureCell
-              title="Its own address."
-              detail="Every store gets a subdomain, and nothing on it says skateshop."
-            >
-              <AddressPreview domain={domain} />
-            </FeatureCell>
-            <FeatureCell
-              title="Four languages."
-              detail="Sellers write each product once per language, and Arabic mirrors the whole page."
-            >
-              <LanguagePreview />
-            </FeatureCell>
-            <FeatureCell
-              title="Guest checkout."
-              detail="Buyers pay with Stripe Checkout and never make an account."
-            >
-              <CheckoutPreview />
-            </FeatureCell>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="money-heading"
-          className="mx-auto flex max-w-300 flex-col gap-10 px-4 pt-28 sm:gap-14 sm:px-6 sm:pt-40"
-        >
-          <SectionHeading
-            id="money-heading"
-            lead="The money goes to the store."
-            rest="Each store is its own Stripe account, so buyers pay the seller directly. Skateshop never holds it."
-          />
-          <div className="grid gap-x-6 gap-y-10 md:grid-cols-2 md:grid-rows-[1fr_auto]">
-            <div className="row-span-2 grid grid-rows-subgrid gap-5">
-              <PayoutPreview />
-              <div className="flex flex-col gap-1">
-                <h3 className="text-sm font-medium">Paid out by Stripe</h3>
-                <p className="max-w-md text-sm text-soft-foreground">
-                  Sellers sign up with Stripe inside the dashboard and see every
-                  charge in their own Stripe account.
+        <section className="border-y bg-muted/30">
+          <div className="mx-auto max-w-300 px-4 py-10 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <Search className="size-3.5" />
+                  Live Rich Logistics Samples
                 </p>
+                <h2 className="mt-1 text-lg font-medium">
+                  Inspect a seeded shipment timeline
+                </h2>
               </div>
+              <Link
+                href="/track"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Open full tracker →
+              </Link>
             </div>
-            <div className="row-span-2 grid grid-rows-subgrid gap-5">
-              <StockPreview />
-              <div className="flex flex-col gap-1">
-                <h3 className="text-sm font-medium">
-                  Stock that never oversells
-                </h3>
-                <p className="max-w-md text-sm text-soft-foreground">
-                  Checkout holds the stock while the buyer pays and puts it back
-                  if they don&apos;t, so the last deck sells once.
-                </p>
-              </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {sampleShipments.map((shipment) => (
+                <Link
+                  key={shipment.code}
+                  href={`/track?code=${shipment.code}`}
+                  className="group rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-semibold">
+                      {shipment.code}
+                    </span>
+                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                      {shipment.status}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {shipment.route}
+                  </p>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
 
-        <section
-          aria-labelledby="dashboard-heading"
-          className="mx-auto flex max-w-300 flex-col gap-10 px-4 pt-28 sm:gap-14 sm:px-6 sm:pt-40"
-        >
-          <SectionHeading
-            id="dashboard-heading"
-            lead="Run one store or several."
-            rest="Sales, orders, stock and payouts, with a switcher between your stores."
-          />
-          <BrowserFrame
-            address={`${domain}/dashboard/kickflip`}
-            label="The Kickflip Supply dashboard: $1,284.50 in sales and 23 orders over 30 days, recent orders, and a sold-out size to restock."
-          >
-            <DashboardPreview />
-          </BrowserFrame>
+        <section className="mx-auto max-w-300 px-4 py-16 sm:px-6 sm:py-20">
+          <div className="grid gap-6 md:grid-cols-3">
+            {capabilities.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="flex flex-col justify-between rounded-2xl border bg-card p-6"
+                >
+                  <div>
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+                      <Icon className="size-5" />
+                    </span>
+                    <h2 className="mt-4 text-lg font-semibold">{item.title}</h2>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {item.detail}
+                    </p>
+                  </div>
+                  <div className="mt-6">
+                    {item.href.startsWith("#") ? (
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {item.cta}
+                      </span>
+                    ) : (
+                      <Link
+                        href={item.href}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground hover:underline"
+                      >
+                        {item.cta}
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         <section
-          aria-labelledby="source-heading"
-          className="mx-auto flex max-w-300 flex-col gap-10 px-4 pt-28 sm:gap-14 sm:px-6 sm:pt-40"
+          id="assistant"
+          className="mx-auto max-w-300 px-4 pb-20 sm:px-6"
         >
-          <SectionHeading
-            id="source-heading"
-            lead="Open source, MIT licensed."
-            rest="Read every line, change what you need, and run it on your own Postgres and Stripe."
-          />
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <dl className="grid gap-x-6 sm:grid-cols-2 lg:col-span-8">
-              {stack.map((item) => (
-                <div key={item.name} className="flex flex-col border-t py-4">
-                  <dt className="text-sm font-medium">{item.name}</dt>
-                  <dd className="text-sm text-soft-foreground">
-                    {item.detail}
+          <div className="rounded-2xl border bg-card p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <ShieldCheck className="size-4" />
+              Built for AWS Free Plan Safety
+            </div>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+              Try the Ask RichMart assistant in the bottom-right corner
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              Ask it to search RichMart products under $50, track parcel{" "}
+              <code className="font-mono text-foreground">RL-10001</code>,
+              estimate Rich Logistics shipping to Sydney, or explain our 30-day
+              return policy with source citations.
+            </p>
+
+            <dl className="mt-8 grid gap-6 border-t pt-6 sm:grid-cols-2 lg:grid-cols-4">
+              {stack.map((entry) => (
+                <div key={entry.name}>
+                  <dt className="text-sm font-semibold">{entry.name}</dt>
+                  <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {entry.detail}
                   </dd>
                 </div>
               ))}
             </dl>
-            <div className="flex flex-col items-start gap-4 lg:col-span-4">
-              <pre className="w-full overflow-hidden rounded-lg bg-card px-4 py-3 font-mono text-[13px]/5 shadow-edge">
-                <code className="flex flex-col wrap-anywhere whitespace-normal">
-                  <span>git clone \</span>
-                  <span className="pl-[2ch]">
-                    {githubUrl.slice(0, githubUrl.lastIndexOf("/") + 1)}
-                    <wbr />
-                    {githubUrl.slice(githubUrl.lastIndexOf("/") + 1)}
-                  </span>
-                </code>
-              </pre>
-              <Button
-                variant="outline"
-                size="lg"
-                className={cn(pillClassName, lightPillClassName)}
-                render={<a href={githubUrl} />}
-              >
-                View on GitHub
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="start-heading"
-          className="mx-auto max-w-300 px-4 py-28 sm:px-6 sm:py-40"
-        >
-          <div className="flex flex-col items-start gap-8 rounded-2xl bg-card px-6 py-14 shadow-edge sm:items-center sm:px-10 sm:py-20 sm:text-center">
-            <h2
-              id="start-heading"
-              className="max-w-180 text-[40px]/[42px] font-normal tracking-[-0.06em] text-balance sm:text-[56px]/[56px]"
-            >
-              Pick an address.{" "}
-              <span className="text-muted-foreground">
-                Open the store this afternoon.
-              </span>
-            </h2>
-            <div className="flex flex-wrap gap-3">
-              <OpenStoreButton />
-              <StoreLink
-                slug={demoStoreSlug}
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "lg" }),
-                  pillClassName,
-                  lightPillClassName,
-                )}
-              >
-                See a demo store
-              </StoreLink>
-            </div>
           </div>
         </section>
       </main>
+
       <LandingFooter />
-    </>
+    </div>
   );
 }

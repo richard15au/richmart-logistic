@@ -30,6 +30,72 @@ export type BedrockStreamChunk =
 
 const maxToolRounds = 4;
 
+const openThinkTag = "<thinking>";
+const closeThinkTag = "</thinking>";
+
+function findPartialSuffix(text: string, tag: string) {
+  const maxLen = Math.min(text.length, tag.length - 1);
+  for (let len = maxLen; len > 0; len--) {
+    if (text.endsWith(tag.slice(0, len))) return len;
+  }
+  return 0;
+}
+
+/** Strips Nova Lite <thinking>...</thinking> blocks across arbitrary streamed chunks. */
+export function createThinkingFilter() {
+  let inThinking = false;
+  let buffer = "";
+  let emittedAny = false;
+
+  return {
+    push(chunk: string): string {
+      buffer += chunk;
+      let output = "";
+
+      while (buffer.length > 0) {
+        if (inThinking) {
+          const endIdx = buffer.indexOf(closeThinkTag);
+          if (endIdx === -1) {
+            const keep = findPartialSuffix(buffer, closeThinkTag);
+            buffer = keep > 0 ? buffer.slice(-keep) : "";
+            break;
+          }
+          buffer = buffer.slice(endIdx + closeThinkTag.length);
+          inThinking = false;
+        } else {
+          const startIdx = buffer.indexOf(openThinkTag);
+          if (startIdx === -1) {
+            const keep = findPartialSuffix(buffer, openThinkTag);
+            const safe = keep > 0 ? buffer.slice(0, -keep) : buffer;
+            buffer = keep > 0 ? buffer.slice(-keep) : "";
+            output += safe;
+            break;
+          }
+          output += buffer.slice(0, startIdx);
+          buffer = buffer.slice(startIdx + openThinkTag.length);
+          inThinking = true;
+        }
+      }
+
+      if (!emittedAny && output) {
+        output = output.trimStart();
+      }
+      if (output) emittedAny = true;
+      return output;
+    },
+    flush(): string {
+      if (inThinking) {
+        buffer = "";
+        return "";
+      }
+      const rest = emittedAny ? buffer : buffer.trimStart();
+      buffer = "";
+      if (rest) emittedAny = true;
+      return rest;
+    },
+  };
+}
+
 /** Converts chat turns into valid alternating Bedrock Converse messages. */
 export function toBedrockMessages(turns: ChatTurn[]): Message[] {
   const messages: Message[] = [];
@@ -112,6 +178,7 @@ export async function* streamBedrockChat(input: {
     }
 
     let roundText = "";
+    const thinkingFilter = createThinkingFilter();
     const pendingTools = new Map<
       number,
       { toolUseId: string; name: string; inputJson: string }
@@ -133,7 +200,10 @@ export async function* streamBedrockChat(input: {
       const delta = event.contentBlockDelta;
       if (delta?.delta?.text) {
         roundText += delta.delta.text;
-        yield { type: "delta", text: delta.delta.text };
+        const visible = thinkingFilter.push(delta.delta.text);
+        if (visible) {
+          yield { type: "delta", text: visible };
+        }
       }
 
       if (
@@ -149,6 +219,11 @@ export async function* streamBedrockChat(input: {
       if (event.messageStop?.stopReason) {
         stopReason = event.messageStop.stopReason;
       }
+    }
+
+    const trailing = thinkingFilter.flush();
+    if (trailing) {
+      yield { type: "delta", text: trailing };
     }
 
     if (

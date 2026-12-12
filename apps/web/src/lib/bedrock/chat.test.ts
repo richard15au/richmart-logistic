@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { toBedrockMessages } from "./chat.ts";
+import { createThinkingFilter, toBedrockMessages } from "./chat.ts";
 import { getBedrockModelId, getBedrockRegion } from "./client.ts";
 
 describe("bedrock chat helpers", () => {
+  test("strips Nova Lite thinking blocks even when split across chunks", () => {
+    const filter = createThinkingFilter();
+    const chunks = [
+      "<think",
+      "ing>The user asked to track RL-10001.</thin",
+      "king>\n\nYour parcel **RL-10001** is in transit.",
+    ];
+    let result = "";
+    for (const chunk of chunks) {
+      result += filter.push(chunk);
+    }
+    result += filter.flush();
+    assert.equal(result, "Your parcel **RL-10001** is in transit.");
+  });
   test("drops leading assistant turns and merges consecutive same-role turns", () => {
     const messages = toBedrockMessages([
       { role: "assistant", content: "Welcome!" },

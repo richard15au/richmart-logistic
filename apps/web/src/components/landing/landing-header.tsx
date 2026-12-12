@@ -8,7 +8,7 @@ import { demoStoreSlug } from "@/lib/site";
 
 import { StoreLink } from "./store-link";
 
-export const githubUrl = "https://github.com/sadmann7/skateshop";
+export const githubUrl = "https://github.com/richard15au/richmart-logistic";
 
 export const navLinkClassName =
   "rounded-md px-2 py-1.5 text-sm text-soft-foreground transition-colors hover:text-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -39,7 +39,7 @@ export function LandingHeader() {
       </Link>
       <nav aria-label="Main" className="ms-4 hidden items-center gap-1 sm:flex">
         <StoreLink slug={demoStoreSlug} className={navLinkClassName}>
-          Demo store
+          Shop RichMart
         </StoreLink>
         <Link href="/track" className={navLinkClassName}>
           Track parcel

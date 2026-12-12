@@ -8,6 +8,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { notFound } from "next/navigation";
 
 import { CartProvider } from "@/components/cart-provider";
+import { ChatWidget } from "@/components/chat/chat-widget";
 import { DemoStoreBanner } from "@/components/demo-store-banner";
 import { StoreFooter } from "@/components/store-footer";
 import { StoreSystemTheme } from "@/components/store-theme";
@@ -92,6 +93,7 @@ export default async function StoreLayout({
             <div className="flex flex-1 flex-col">{children}</div>
             <StoreFooter storefront={storefront} />
           </div>
+          <ChatWidget />
         </CartProvider>
         <SpeedInsights />
       </body>

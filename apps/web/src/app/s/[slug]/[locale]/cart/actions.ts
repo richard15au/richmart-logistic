@@ -368,7 +368,7 @@ export async function checkoutCart(
     }
     await writeCart(store.id, emptyCart);
     redirect(
-      `/track?code=${encodeURIComponent(placed.trackingNumber)}&order=${encodeURIComponent(placed.orderId)}`,
+      `/order-confirmed?order=${encodeURIComponent(placed.orderId)}&code=${encodeURIComponent(placed.trackingNumber)}`,
     );
   }
 

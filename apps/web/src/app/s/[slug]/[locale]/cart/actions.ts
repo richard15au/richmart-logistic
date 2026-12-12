@@ -6,6 +6,7 @@ import {
   getCartDiscountCode,
 } from "@skateshop/db/discounts";
 import { consumeRateLimit } from "@skateshop/db/rate-limits";
+import { createDemoOrderWithShipment } from "@skateshop/db/shipments";
 import { listShippingRates } from "@skateshop/db/shipping";
 import { optOutOfCartReminders } from "@skateshop/db/store-alerts";
 import { refresh } from "next/cache";
@@ -251,7 +252,13 @@ export async function checkoutCart(
   if (store && isDemoCheckoutBlocked(store, isStripeLiveMode())) {
     return { error: "demo" };
   }
-  if (!store?.canAcceptPayments || !store.stripeAccountId) {
+  if (!store?.canAcceptPayments) {
+    return { error: "unavailable" };
+  }
+  const isDemoMode =
+    store.isDemo &&
+    (!process.env.STRIPE_SECRET_KEY?.trim() || !store.stripeAccountId);
+  if (!isDemoMode && !store.stripeAccountId) {
     return { error: "unavailable" };
   }
   const stripeAccount = store.stripeAccountId;
@@ -342,6 +349,29 @@ export async function checkoutCart(
     quantity,
   }));
   const shippingRates = await listShippingRates(db, store.id);
+
+  if (isDemoMode || !stripeAccount) {
+    const defaultRate = shippingRates[0];
+    const placed = await createDemoOrderWithShipment(db, {
+      orderId,
+      storeId: store.id,
+      locale: storefront.locale,
+      currency: store.currency,
+      email,
+      shippingTotal: defaultRate?.amount ?? 0,
+      shippingRateName: defaultRate?.name ?? "Rich Logistics Standard",
+      items,
+    });
+    if (!placed) {
+      refresh();
+      return { error: "soldOut" };
+    }
+    await writeCart(store.id, emptyCart);
+    redirect(
+      `/track?code=${encodeURIComponent(placed.trackingNumber)}&order=${encodeURIComponent(placed.orderId)}`,
+    );
+  }
+
   const stripe = getStripe();
   const [logoFile, policyPages] = await Promise.all([
     loadCheckoutLogoFile(stripeAccount, storefront.store.logo),

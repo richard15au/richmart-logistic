@@ -5,7 +5,7 @@ import { Badge } from "@skateshop/ui/components/badge";
 import { Button } from "@skateshop/ui/components/button";
 import { Input } from "@skateshop/ui/components/input";
 import { MAIN_CONTENT_ID } from "@skateshop/ui/components/skip-nav";
-import { Package, Search, Truck } from "lucide-react";
+import { CheckCircle2, Package, Search, Truck } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -137,10 +137,11 @@ async function TrackingResult({ code }: { code: string }) {
 export default async function TrackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ code?: string; order?: string }>;
 }) {
-  const { code: rawCode } = await searchParams;
+  const { code: rawCode, order: rawOrder } = await searchParams;
   const code = rawCode?.trim().toUpperCase() ?? "";
+  const orderId = rawOrder?.trim() ?? "";
 
   return (
     <div className="min-h-screen bg-background">
@@ -160,6 +161,24 @@ export default async function TrackPage({
           Enter a Rich Logistics tracking number to see live delivery milestones
           and estimated arrival.
         </p>
+
+        {orderId ? (
+          <div className="mt-6 flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-500" />
+            <div>
+              <p className="font-medium text-foreground">
+                RichMart demo order confirmed!
+              </p>
+              <p className="mt-0.5 text-muted-foreground">
+                Order ID:{" "}
+                <code className="font-mono text-foreground">{orderId}</code>.
+                Your Rich Logistics label is live below — try asking{" "}
+                <strong className="text-foreground">Ask RichMart</strong> to
+                track it or check your order status.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <form action="/track" method="get" className="mt-6 flex gap-2">
           <Input

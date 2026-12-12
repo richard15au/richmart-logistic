@@ -326,6 +326,7 @@ export async function seedRichMartStore(db: Database) {
         locales: ["en"],
         country: "au",
         currency: "aud",
+        canAcceptPayments: true,
         isDemo: true,
         style: "plain",
         colorMode: "system",
@@ -337,6 +338,11 @@ export async function seedRichMartStore(db: Database) {
     }
     store = insertedStore;
     created = true;
+  } else {
+    await db
+      .update(stores)
+      .set({ canAcceptPayments: true })
+      .where(eq(stores.id, store.id));
   }
 
   const collectionIds = new Map<string, string>();

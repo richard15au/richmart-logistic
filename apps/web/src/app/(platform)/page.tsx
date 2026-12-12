@@ -61,7 +61,7 @@ const capabilities = [
     title: "Amazon Bedrock Assistant",
     detail:
       "Streaming Nova Lite chat with live database tool calling, Titan v2 policy RAG with citations, and optional Guardrails.",
-    cta: "Open Ask RichMart below",
+    cta: "Open Ask Rich below",
     href: "#assistant",
   },
 ] as const;
@@ -218,7 +218,7 @@ export default function HomePage() {
               Built for AWS Free Plan Safety
             </div>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight">
-              Try the Ask RichMart assistant in the bottom-right corner
+              Try Rich, our AI assistant, in the bottom-right corner
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Ask it to search RichMart products under $50, track parcel{" "}

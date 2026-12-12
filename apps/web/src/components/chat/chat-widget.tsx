@@ -298,7 +298,7 @@ export function ChatWidget() {
     <div className="fixed inset-e-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:inset-e-6 sm:bottom-6">
       {open ? (
         <section
-          aria-label="RichMart AI Assistant"
+          aria-label="Rich AI Assistant"
           className="flex h-128 w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border bg-background shadow-xl"
         >
           <header className="flex items-center justify-between border-b bg-card px-4 py-3">
@@ -307,9 +307,7 @@ export function ChatWidget() {
                 <Sparkles className="size-3.5" />
               </span>
               <div>
-                <h2 className="text-sm leading-none font-semibold">
-                  RichMart Assistant
-                </h2>
+                <h2 className="text-sm leading-none font-semibold">Rich</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Powered by Amazon Bedrock
                 </p>
@@ -441,7 +439,7 @@ export function ChatWidget() {
             <Input
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask RichMart or track a parcel…"
+              placeholder="Ask Rich anything about RichMart or parcels…"
               aria-label="Chat message"
               disabled={streaming}
             />
@@ -466,7 +464,7 @@ export function ChatWidget() {
         size="lg"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        aria-label={open ? "Close RichMart chat" : "Open RichMart chat"}
+        aria-label={open ? "Close Rich chat" : "Open Rich chat"}
         className="h-12 rounded-full px-4 shadow-lg"
       >
         {open ? (
@@ -474,7 +472,7 @@ export function ChatWidget() {
         ) : (
           <>
             <MessageSquare className="size-5" />
-            <span className="text-sm font-medium">Ask RichMart</span>
+            <span className="text-sm font-medium">Ask Rich</span>
           </>
         )}
       </Button>

@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { ExternalLink, Truck } from "lucide-react";
 import Link from "next/link";
 
+import { RichChatWidget } from "@/components/rich-chat-widget";
+
 export const metadata: Metadata = {
   title: { default: "Rich Logistics", template: "%s · Rich Logistics" },
   description:
@@ -12,7 +14,15 @@ export const metadata: Metadata = {
 
 const richMartUrl =
   process.env.NEXT_PUBLIC_RICHMART_URL?.trim() ||
-  "https://richmart-logistic.vercel.app/s/richmart";
+  "https://richmart.vercel.app/s/richmart";
+
+function getRichMartOrigin(url: string) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "https://richmart.vercel.app";
+  }
+}
 
 export default function LogisticsLayout({
   children,
@@ -68,6 +78,7 @@ export default function LogisticsLayout({
             <p>Shared live database with RichMart Commerce</p>
           </div>
         </footer>
+        <RichChatWidget apiBaseUrl={getRichMartOrigin(richMartUrl)} />
       </body>
     </html>
   );

@@ -4,6 +4,7 @@ import { cn } from "@skateshop/ui/lib/utils";
 import Link from "next/link";
 
 import { LogoMark } from "@/components/logo-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { demoStoreSlug } from "@/lib/site";
 
 import { StoreLink } from "./store-link";
@@ -61,6 +62,7 @@ export function LandingHeader() {
         </Link>
       </nav>
       <div className="ms-auto flex items-center gap-2">
+        <ThemeToggle />
         {hasClerk ? (
           <>
             <Show when="signed-out">

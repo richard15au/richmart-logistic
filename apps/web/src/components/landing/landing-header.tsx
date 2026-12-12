@@ -39,14 +39,26 @@ export function LandingHeader() {
       </Link>
       <nav aria-label="Main" className="ms-4 hidden items-center gap-1 sm:flex">
         <StoreLink slug={demoStoreSlug} className={navLinkClassName}>
-          Shop RichMart
+          Shop All
         </StoreLink>
-        <Link href="/track" className={navLinkClassName}>
-          Track parcel
+        <Link
+          href={`/s/${demoStoreSlug}/collections/electronics-tech`}
+          className={navLinkClassName}
+        >
+          Electronics
         </Link>
-        <a href={githubUrl} className={navLinkClassName}>
-          GitHub
-        </a>
+        <Link
+          href={`/s/${demoStoreSlug}/collections/home-everyday`}
+          className={navLinkClassName}
+        >
+          Home
+        </Link>
+        <Link
+          href={`/s/${demoStoreSlug}/collections/travel-gear`}
+          className={navLinkClassName}
+        >
+          Travel
+        </Link>
       </nav>
       <div className="ms-auto flex items-center gap-2">
         {hasClerk ? (

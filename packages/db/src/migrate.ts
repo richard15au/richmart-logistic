@@ -1,11 +1,11 @@
-import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 import { getUnpooledDatabaseUrl } from "./env.ts";
+import { createDb } from "./index.ts";
 
 const databaseUrl = getUnpooledDatabaseUrl();
 const { hostname, port } = new URL(databaseUrl);
-const db = drizzle(databaseUrl);
+const db = createDb(databaseUrl);
 
 try {
   await migrate(db, {

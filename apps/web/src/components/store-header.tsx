@@ -1,3 +1,4 @@
+import { User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { type ComponentProps, Suspense } from "react";
@@ -127,6 +128,14 @@ export async function StoreHeader({
 
         <div className="ms-auto -me-2.5 flex shrink-0 items-center gap-0.5 md:gap-1">
           <StoreThemeToggle />
+          <Link
+            href="/member/orders"
+            aria-label="Member account"
+            title="Member account & orders"
+            className="inline-flex size-10 items-center justify-center rounded-(--s-radius-control) text-(--s-header-fg) transition-colors hover:bg-(--s-header-hover) focus-visible:ring-2 focus-visible:ring-(--s-ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--s-header-bg) focus-visible:outline-none"
+          >
+            <User className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
           <StoreSearch
             suggestionsUrl={storefront.href("/meta/search")}
             searchHref={storefront.href(searchPath)}

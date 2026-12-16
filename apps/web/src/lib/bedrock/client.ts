@@ -33,12 +33,19 @@ export function getBedrockGuardrailConfig() {
   return { guardrailIdentifier, guardrailVersion };
 }
 
-/** Reports whether static AWS credentials are present in server environment variables. */
+/** Reports whether AWS credentials or an AWS runtime IAM role are available. */
 export function isBedrockConfigured() {
-  return Boolean(
+  const hasStaticKeys = Boolean(
     process.env.AWS_ACCESS_KEY_ID?.trim() &&
       process.env.AWS_SECRET_ACCESS_KEY?.trim(),
   );
+  const hasAwsRuntimeRole = Boolean(
+    process.env.AWS_EXECUTION_ENV?.trim() ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME?.trim() ||
+      process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI?.trim() ||
+      process.env.AWS_WEB_IDENTITY_TOKEN_FILE?.trim(),
+  );
+  return hasStaticKeys || hasAwsRuntimeRole;
 }
 
 /** Returns a lazily initialized server-side BedrockRuntimeClient. */

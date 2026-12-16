@@ -32,16 +32,36 @@ const maxToolRounds = 4;
 
 const openThinkTag = "<thinking>";
 const closeThinkTag = "</thinking>";
+const watchTags = [openThinkTag, "<response>", "</response>"] as const;
 
-function findPartialSuffix(text: string, tag: string) {
-  const maxLen = Math.min(text.length, tag.length - 1);
-  for (let len = maxLen; len > 0; len--) {
-    if (text.endsWith(tag.slice(0, len))) return len;
+function findPartialSuffix(text: string, tags: readonly string[]) {
+  let maxKeep = 0;
+  for (const tag of tags) {
+    const maxLen = Math.min(text.length, tag.length - 1);
+    for (let len = maxLen; len > maxKeep; len--) {
+      if (text.endsWith(tag.slice(0, len))) {
+        maxKeep = len;
+        break;
+      }
+    }
   }
-  return 0;
+  return maxKeep;
 }
 
-/** Strips Nova Lite <thinking>...</thinking> blocks across arbitrary streamed chunks. */
+function findNextTag(text: string) {
+  let bestIdx = -1;
+  let bestTag = "";
+  for (const tag of watchTags) {
+    const idx = text.indexOf(tag);
+    if (idx !== -1 && (bestIdx === -1 || idx < bestIdx)) {
+      bestIdx = idx;
+      bestTag = tag;
+    }
+  }
+  return bestIdx === -1 ? null : { index: bestIdx, tag: bestTag };
+}
+
+/** Strips Nova Lite thinking blocks and response wrapper tags across streamed chunks. */
 export function createThinkingFilter() {
   let inThinking = false;
   let buffer = "";
@@ -56,24 +76,26 @@ export function createThinkingFilter() {
         if (inThinking) {
           const endIdx = buffer.indexOf(closeThinkTag);
           if (endIdx === -1) {
-            const keep = findPartialSuffix(buffer, closeThinkTag);
+            const keep = findPartialSuffix(buffer, [closeThinkTag]);
             buffer = keep > 0 ? buffer.slice(-keep) : "";
             break;
           }
           buffer = buffer.slice(endIdx + closeThinkTag.length);
           inThinking = false;
         } else {
-          const startIdx = buffer.indexOf(openThinkTag);
-          if (startIdx === -1) {
-            const keep = findPartialSuffix(buffer, openThinkTag);
+          const next = findNextTag(buffer);
+          if (!next) {
+            const keep = findPartialSuffix(buffer, watchTags);
             const safe = keep > 0 ? buffer.slice(0, -keep) : buffer;
             buffer = keep > 0 ? buffer.slice(-keep) : "";
             output += safe;
             break;
           }
-          output += buffer.slice(0, startIdx);
-          buffer = buffer.slice(startIdx + openThinkTag.length);
-          inThinking = true;
+          output += buffer.slice(0, next.index);
+          buffer = buffer.slice(next.index + next.tag.length);
+          if (next.tag === openThinkTag) {
+            inThinking = true;
+          }
         }
       }
 

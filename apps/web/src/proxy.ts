@@ -27,8 +27,14 @@ export default async function proxy(
   request: NextRequest,
   event: NextFetchEvent,
 ) {
+  const rawHost =
+    request.headers.get("x-forwarded-host") ??
+    request.headers.get("host") ??
+    "";
+  const host = rawHost.split(",")[0]?.trim() ?? "";
+
   const route = await resolveStoreRoute({
-    host: request.headers.get("host") ?? "",
+    host,
     pathname: request.nextUrl.pathname,
     search: request.nextUrl.search,
     rootDomain: getRootDomain(),

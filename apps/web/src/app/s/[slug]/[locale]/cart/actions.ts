@@ -96,7 +96,9 @@ function getField(formData: FormData, name: string) {
 }
 
 async function resolveStorefront(slug: string, localeSegment: string) {
-  const host = (await headers()).get("host") ?? "";
+  const hdrs = await headers();
+  const rawHost = hdrs.get("x-forwarded-host") ?? hdrs.get("host") ?? "";
+  const host = rawHost.split(",")[0]?.trim() ?? "";
   const rootDomain = getRootDomain();
   const deploymentHostnames = getDeploymentHostnames();
   const domainHostname = getCustomDomainHostname(

@@ -42,6 +42,8 @@ export function isPlatformHostname(
     hostname === `www.${rootDomain}` ||
     loopbackHostnames.has(hostname) ||
     hostname.endsWith(".vercel.app") ||
+    hostname.endsWith(".amplify.app") ||
+    hostname.endsWith(".amplifyapp.com") ||
     deploymentHostnames.includes(hostname)
   );
 }
@@ -83,6 +85,8 @@ export function getStoreOrigin(
     ? hostSlug === slug
     : url.hostname === rootDomain ||
       url.hostname === `www.${rootDomain}` ||
+      url.hostname.endsWith(".amplify.app") ||
+      url.hostname.endsWith(".amplifyapp.com") ||
       deploymentHostnames.includes(url.hostname);
   if (!isServedHost) return null;
 

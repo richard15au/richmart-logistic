@@ -109,3 +109,9 @@ pnpm test
 ```
 
 `@skateshop/db` tests run against real Drizzle migrations on in-memory PGlite, so no external Postgres server is required to run the test suite.
+
+## Full-AWS Deployment (Amplify + RDS + IAM Role)
+
+- **Hosting:** Deploy `apps/web` (RichMart) and `apps/logistics` (Rich Logistics) as two monorepo apps in AWS Amplify (`pnpm install --frozen-lockfile`, `pnpm -F web build` / `pnpm -F logistics build`, output `.next`).
+- **Database:** Amazon RDS PostgreSQL (`db.t4g.micro`, TLS automatically negotiated for `*.rds.amazonaws.com`).
+- **Auth to Bedrock:** Attach the least-privilege `RichMartBedrockPolicy` inline policy to Amplify's execution IAM role and set `BEDROCK_REGION=us-east-1` (no static AWS access keys needed).

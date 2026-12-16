@@ -36,6 +36,7 @@ const allowedDevOrigins = process.env.ALLOWED_DEV_ORIGINS
   : ["localhost"];
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   allowedDevOrigins,
   cacheComponents: true,
   partialPrefetching: true,

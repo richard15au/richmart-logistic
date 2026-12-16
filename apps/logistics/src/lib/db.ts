@@ -1,8 +1,12 @@
-import { createDb, type Database } from "@skateshop/db";
-import { Pool } from "pg";
+import {
+  createDb,
+  createPool,
+  type Database,
+  type DatabasePool,
+} from "@skateshop/db";
 
 const globalForLogisticsDb = globalThis as {
-  logisticsPool?: Pool;
+  logisticsPool?: DatabasePool;
   logisticsDb?: Database;
 };
 
@@ -13,8 +17,7 @@ export function getLogisticsDb(): Database {
     throw new Error("DATABASE_URL is not configured.");
   }
 
-  globalForLogisticsDb.logisticsPool ??= new Pool({
-    connectionString,
+  globalForLogisticsDb.logisticsPool ??= createPool(connectionString, {
     max: 5,
   });
   globalForLogisticsDb.logisticsDb ??= createDb(

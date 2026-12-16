@@ -120,6 +120,7 @@ export async function createDemoOrderWithShipment(
     email?: string | null;
     shippingTotal?: number;
     shippingRateName?: string | null;
+    stripeCheckoutSessionId?: string;
     items: DemoCheckoutItem[];
   },
 ): Promise<{ orderId: string; trackingNumber: string } | null> {
@@ -165,7 +166,8 @@ export async function createDemoOrderWithShipment(
       shippingRateName: input.shippingRateName ?? "Rich Logistics Standard",
       total,
       stripeAccountId: "acct_richmart_demo",
-      stripeCheckoutSessionId: `cs_demo_${input.orderId}`,
+      stripeCheckoutSessionId:
+        input.stripeCheckoutSessionId ?? `cs_demo_${input.orderId}`,
       trackingNumber,
       paidAt: now,
     });

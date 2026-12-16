@@ -352,6 +352,67 @@ export async function checkoutCart(
   }));
   const shippingRates = await listShippingRates(db, store.id);
 
+  const hasStripeKey = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+  if (isDemoMode && !stripeAccount && hasStripeKey) {
+    const stripe = getStripe();
+    const defaultRate = shippingRates[0];
+    const shippingAmount = defaultRate?.amount ?? 0;
+    const shippingRateName = defaultRate?.name ?? "Rich Logistics Standard";
+    const returnUrl = new URL("/api/checkout/stripe-return", origin);
+    const cancelUrl = new URL(`${storefront.href("/cart")}?checkout=canceled`, origin);
+
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer_email: email ?? undefined,
+        line_items: items.map((item) => ({
+          quantity: item.quantity,
+          price_data: {
+            currency: store.currency.toLowerCase(),
+            unit_amount: item.unitPrice,
+            product_data: {
+              name: item.productName,
+              description: item.variantName,
+            },
+          },
+        })),
+        shipping_options:
+          shippingRates.length > 0
+            ? shippingRates.map((rate) => ({
+                shipping_rate_data: {
+                  type: "fixed_amount" as const,
+                  display_name: rate.name,
+                  fixed_amount: {
+                    amount: rate.amount,
+                    currency: store.currency.toLowerCase(),
+                  },
+                },
+              }))
+            : undefined,
+        metadata: {
+          orderId,
+          storeId: store.id,
+          locale: storefront.locale,
+          currency: store.currency,
+          shippingRateName,
+          shippingTotal: String(shippingAmount),
+          items: JSON.stringify(
+            items.map((item) => ({ v: item.variantId, q: item.quantity })),
+          ),
+        },
+        success_url: `${returnUrl.href}?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: cancelUrl.href,
+      });
+    } catch (error) {
+      console.error("Stripe test checkout failed", error);
+      return { error: "failed" };
+    }
+
+    if (!session.url) return { error: "failed" };
+    redirect(session.url);
+  }
+
   if (isDemoMode || !stripeAccount) {
     const defaultRate = shippingRates[0];
     const placed = await createDemoOrderWithShipment(db, {

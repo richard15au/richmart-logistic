@@ -10,11 +10,16 @@ const globalForBedrock = globalThis as {
 
 /** Returns the configured AWS region for Amazon Bedrock requests. */
 export function getBedrockRegion() {
-  return (
-    process.env.BEDROCK_REGION?.trim() ||
-    process.env.AWS_REGION?.trim() ||
-    defaultRegion
-  );
+  const explicit = process.env.BEDROCK_REGION?.trim();
+  if (explicit) return explicit;
+
+  const envRegion = process.env.AWS_REGION?.trim();
+  const modelId = getBedrockModelId();
+  if (modelId.startsWith("us.") && envRegion && !envRegion.startsWith("us-")) {
+    return defaultRegion;
+  }
+
+  return envRegion || defaultRegion;
 }
 
 /** Returns the configured Amazon Bedrock chat model ID. */

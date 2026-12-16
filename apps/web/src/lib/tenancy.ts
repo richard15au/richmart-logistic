@@ -44,6 +44,8 @@ export function isPlatformHostname(
     hostname.endsWith(".vercel.app") ||
     hostname.endsWith(".amplify.app") ||
     hostname.endsWith(".amplifyapp.com") ||
+    hostname.endsWith(".on.aws") ||
+    hostname.endsWith(".cloudfront.net") ||
     deploymentHostnames.includes(hostname)
   );
 }
@@ -87,6 +89,8 @@ export function getStoreOrigin(
       url.hostname === `www.${rootDomain}` ||
       url.hostname.endsWith(".amplify.app") ||
       url.hostname.endsWith(".amplifyapp.com") ||
+      url.hostname.endsWith(".on.aws") ||
+      url.hostname.endsWith(".cloudfront.net") ||
       deploymentHostnames.includes(url.hostname);
   if (!isServedHost) return null;
 

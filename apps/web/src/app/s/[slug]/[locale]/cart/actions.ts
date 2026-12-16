@@ -37,6 +37,7 @@ import {
   parseDiscountCode,
 } from "@/lib/cart-discount";
 import { getCheckoutSessionParams } from "@/lib/checkout";
+import { getCognitoMember } from "@/lib/cognito";
 import { getDb } from "@/lib/db";
 import { isDemoCheckoutBlocked } from "@/lib/demo-store";
 import { getTranslator } from "@/lib/i18n";
@@ -352,6 +353,8 @@ export async function checkoutCart(
   }));
   const shippingRates = await listShippingRates(db, store.id);
 
+  const member = await getCognitoMember();
+  const effectiveEmail = email ?? member?.email ?? null;
   const hasStripeKey = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
   if (isDemoMode && !stripeAccount && hasStripeKey) {
     const stripe = getStripe();
@@ -365,7 +368,7 @@ export async function checkoutCart(
     try {
       session = await stripe.checkout.sessions.create({
         mode: "payment",
-        customer_email: email ?? undefined,
+        customer_email: effectiveEmail ?? undefined,
         line_items: items.map((item) => ({
           quantity: item.quantity,
           price_data: {
@@ -420,7 +423,7 @@ export async function checkoutCart(
       storeId: store.id,
       locale: storefront.locale,
       currency: store.currency,
-      email,
+      email: effectiveEmail,
       shippingTotal: defaultRate?.amount ?? 0,
       shippingRateName: defaultRate?.name ?? "Rich Logistics Standard",
       items,

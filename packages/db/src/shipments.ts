@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import type { Database } from "./index.ts";
 
@@ -210,4 +210,104 @@ export async function createDemoOrderWithShipment(
 
     return { orderId: input.orderId, trackingNumber };
   });
+}
+
+export interface MemberOrderSummary {
+  id: string;
+  status: string;
+  currency: string;
+  totalCents: number;
+  shippingRateName: string | null;
+  trackingNumber: string | null;
+  createdAt: Date;
+  items: {
+    productName: string;
+    variantName: string;
+    quantity: number;
+    unitPriceCents: number;
+  }[];
+}
+
+/** Lists orders belonging to a member email address, newest first. */
+export async function listOrdersByEmail(
+  db: Database,
+  email: string,
+  limit = 30,
+): Promise<MemberOrderSummary[]> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return [];
+
+  const rows = await db
+    .select({
+      id: orders.id,
+      status: orders.status,
+      currency: orders.currency,
+      totalCents: orders.total,
+      shippingRateName: orders.shippingRateName,
+      trackingNumber: orders.trackingNumber,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .where(sql`lower(${orders.email}) = ${normalized}`)
+    .orderBy(desc(orders.createdAt))
+    .limit(limit);
+
+  if (rows.length === 0) return [];
+
+  const orderIds = rows.map((row) => row.id);
+  const itemRows = await db
+    .select({
+      orderId: orderItems.orderId,
+      productName: orderItems.productName,
+      variantName: orderItems.variantName,
+      quantity: orderItems.quantity,
+      unitPriceCents: orderItems.unitPrice,
+    })
+    .from(orderItems)
+    .where(inArray(orderItems.orderId, orderIds));
+
+  const itemsByOrder = new Map<string, MemberOrderSummary["items"]>();
+  for (const item of itemRows) {
+    const list = itemsByOrder.get(item.orderId) ?? [];
+    list.push({
+      productName: item.productName,
+      variantName: item.variantName,
+      quantity: item.quantity,
+      unitPriceCents: item.unitPriceCents,
+    });
+    itemsByOrder.set(item.orderId, list);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    items: itemsByOrder.get(row.id) ?? [],
+  }));
+}
+
+/** Lists Rich Logistics shipments linked to orders placed by a member email. */
+export async function listShipmentsByEmail(
+  db: Database,
+  email: string,
+  limit = 30,
+) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return [];
+
+  return db
+    .select({
+      id: shipments.id,
+      orderId: shipments.orderId,
+      trackingNumber: shipments.trackingNumber,
+      carrier: shipments.carrier,
+      status: shipments.status,
+      origin: shipments.origin,
+      destination: shipments.destination,
+      estimatedDelivery: shipments.estimatedDelivery,
+      createdAt: shipments.createdAt,
+    })
+    .from(shipments)
+    .innerJoin(orders, eq(shipments.orderId, orders.id))
+    .where(sql`lower(${orders.email}) = ${normalized}`)
+    .orderBy(desc(shipments.createdAt))
+    .limit(limit);
 }

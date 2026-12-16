@@ -15,13 +15,13 @@ export const metadata: Metadata = {
 
 const richMartUrl =
   process.env.NEXT_PUBLIC_RICHMART_URL?.trim() ||
-  "https://richmart.vercel.app/s/richmart";
+  "https://richmart.amplify.app/s/richmart";
 
 function getRichMartOrigin(url: string) {
   try {
     return new URL(url).origin;
   } catch {
-    return "https://richmart.vercel.app";
+    return "https://richmart.amplify.app";
   }
 }
 
@@ -61,6 +61,12 @@ export default function LogisticsLayout({
                 className="hidden transition-colors hover:text-foreground sm:inline"
               >
                 Rate calculator
+              </Link>
+              <Link
+                href="/member/shipments"
+                className="transition-colors hover:text-foreground"
+              >
+                My Shipments
               </Link>
               <ThemeToggle />
               <a

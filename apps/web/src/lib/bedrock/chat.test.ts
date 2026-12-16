@@ -19,6 +19,21 @@ describe("bedrock chat helpers", () => {
     result += filter.flush();
     assert.equal(result, "Your parcel **RL-10001** is in transit.");
   });
+
+  test("strips Nova Lite response wrapper tags across chunks", () => {
+    const filter = createThinkingFilter();
+    const chunks = [
+      "<thinking>Tool failed.</thinking>\n<res",
+      "ponse>Here are our products under $50.</resp",
+      "onse>",
+    ];
+    let result = "";
+    for (const chunk of chunks) {
+      result += filter.push(chunk);
+    }
+    result += filter.flush();
+    assert.equal(result, "Here are our products under $50.");
+  });
   test("drops leading assistant turns and merges consecutive same-role turns", () => {
     const messages = toBedrockMessages([
       { role: "assistant", content: "Welcome!" },

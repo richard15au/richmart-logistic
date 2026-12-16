@@ -253,20 +253,30 @@ export async function retrievePolicyContext(
 
   if (allowRemote) {
     try {
-      globalForRag.policyEmbeddings ??= new Map<string, number[]>();
-      const queryEmbedding = await embedWithTitan(query);
+      const cache = (globalForRag.policyEmbeddings ??= new Map<
+        string,
+        number[]
+      >());
+      const missingChunks = allChunks.filter(
+        (chunk) => !cache.has(`${chunk.source}::${chunk.section}`),
+      );
+
+      const [queryEmbedding] = await Promise.all([
+        embedWithTitan(query),
+        ...missingChunks.map(async (chunk) => {
+          const key = `${chunk.source}::${chunk.section}`;
+          const embedding = await embedWithTitan(
+            `${chunk.title}\n${chunk.section}\n${chunk.content}`,
+          );
+          cache.set(key, embedding);
+        }),
+      ]);
 
       if (queryEmbedding.length > 0) {
         const scored: { chunk: PolicyChunk; score: number }[] = [];
         for (const chunk of allChunks) {
-          const key = `${chunk.source}::${chunk.section}`;
-          let chunkEmbedding = globalForRag.policyEmbeddings.get(key);
-          if (!chunkEmbedding) {
-            chunkEmbedding = await embedWithTitan(
-              `${chunk.title}\n${chunk.section}\n${chunk.content}`,
-            );
-            globalForRag.policyEmbeddings.set(key, chunkEmbedding);
-          }
+          const chunkEmbedding = cache.get(`${chunk.source}::${chunk.section}`);
+          if (!chunkEmbedding) continue;
           const score = cosineSimilarity(queryEmbedding, chunkEmbedding);
           if (score >= 0.35) {
             scored.push({ chunk, score });

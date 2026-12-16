@@ -2,11 +2,13 @@ import { Show } from "@clerk/nextjs";
 import { Button } from "@skateshop/ui/components/button";
 import { cn } from "@skateshop/ui/lib/utils";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { LogoMark } from "@/components/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { demoStoreSlug } from "@/lib/site";
 
+import { MemberNav } from "./member-nav";
 import { StoreLink } from "./store-link";
 
 export const githubUrl = "https://github.com/richard15au/richmart-logistic";
@@ -93,13 +95,29 @@ export function LandingHeader() {
             </Show>
           </>
         ) : (
-          <Button
-            size="sm"
-            className={headerButtonClassName}
-            render={<Link href="/track" />}
-          >
-            Track parcel
-          </Button>
+          <>
+            <Suspense
+              fallback={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(headerButtonClassName, lightPillClassName)}
+                  render={<Link href="/member/sign-in" />}
+                >
+                  Sign in
+                </Button>
+              }
+            >
+              <MemberNav />
+            </Suspense>
+            <Button
+              size="sm"
+              className={headerButtonClassName}
+              render={<Link href="/track" />}
+            >
+              Track parcel
+            </Button>
+          </>
         )}
       </div>
     </header>

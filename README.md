@@ -1,150 +1,56 @@
 # RichMart & Rich Logistics — Full-Stack AWS E-Commerce, Logistics & Amazon Bedrock AI Platform
 
+[![Live Demo — RichMart](https://img.shields.io/badge/Live_Demo-RichMart-111827?style=flat-square&logo=vercel&logoColor=white)](https://richmart.amplify.app)
+[![Live Demo — Rich Logistics](https://img.shields.io/badge/Live_Demo-Rich_Logistics-0F766E?style=flat-square&logo=amazonaws&logoColor=white)](https://richlogistics.amplify.app)
 ![AWS Amplify](https://img.shields.io/badge/AWS_Amplify-Gen_3-FF9900?style=flat-square&logo=awsamplify&logoColor=white)
 ![Amazon Bedrock](https://img.shields.io/badge/Amazon_Bedrock-Nova_Lite_%2B_Titan_v2-232F3E?style=flat-square&logo=amazonaws&logoColor=white)
 ![Amazon RDS](https://img.shields.io/badge/Amazon_RDS-PostgreSQL-527FFF?style=flat-square&logo=amazonrds&logoColor=white)
 ![Amazon Cognito](https://img.shields.io/badge/Amazon_Cognito-Member_Auth-DD344C?style=flat-square&logo=amazonaws&logoColor=white)
-![Stripe](https://img.shields.io/badge/Stripe-Test_Mode-635BFF?style=flat-square&logo=stripe&logoColor=white)
+![Stripe](https://img.shields.io/badge/Stripe-Sandbox-635BFF?style=flat-square&logo=stripe&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 
-A production-style, **100% AWS-hosted** monorepo combining two independently deployed Next.js applications (**RichMart** e-commerce storefront + **Rich Logistics** parcel tracking portal) backed by shared **Amazon RDS PostgreSQL**, shared **Amazon Cognito** member authentication, **Stripe Sandbox Checkout**, and **Rich** — a streaming **Amazon Bedrock** AI assistant with live database tool-calling and RAG policy citations.
-
-Built in **`ap-southeast-2` (Sydney)** within the **AWS Free Plan** and designed as a realistic target for **Web & AI Security (OWASP Top 10 + OWASP LLM Top 10)** pentesting.
-
-## Live Deployments (AWS Amplify — Sydney `ap-southeast-2`)
-
-| App | Live URL | Purpose |
-|---|---|---|
-| **RichMart** (`apps/web`) | [https://richmart.amplify.app](https://richmart.amplify.app) | E-commerce platform, `/s/richmart` storefront, Stripe Test Checkout, Member Orders, and `/api/chat` Bedrock AI backend |
-| **Rich Logistics** (`apps/logistics`) | [https://richlogistics.amplify.app](https://richlogistics.amplify.app) | Standalone carrier portal, live parcel tracking (`/track`), shipping rate calculator, and Member Shipments |
+A production-style, **100% AWS-hosted** monorepo combining two independently deployed Next.js 16 applications — **RichMart** (e-commerce storefront) and **Rich Logistics** (parcel tracking & rate calculator portal) — backed by shared **Amazon RDS PostgreSQL**, shared **Amazon Cognito** member accounts, **Stripe Sandbox Checkout**, and **Rich**, a streaming **Amazon Bedrock** AI assistant with live database tool-calling and RAG policy citations.
 
 ---
 
-## AWS Cloud Architecture
+## Live Deployments (`ap-southeast-2` Sydney)
 
-```mermaid
-flowchart TB
-    User["Browser / Buyer / Pentester"]
-
-    subgraph AWS["AWS Cloud (ap-southeast-2 · Sydney)"]
-        subgraph Amplify["AWS Amplify Gen 3 Hosting"]
-            RM["RichMart (apps/web)\nNext.js 16 · Storefront · /api/chat"]
-            RL["Rich Logistics (apps/logistics)\nNext.js 16 · Parcel Tracker · Rates"]
-        end
-
-        Cognito["Amazon Cognito User Pool\nShared Member Auth + Email Verification"]
-        RDS[("Amazon RDS PostgreSQL\nProducts · Orders · Shipments · Chat")]
-        IAM["IAM Compute Role\n(Least-Privilege Bedrock Policy)"]
-
-        subgraph Bedrock["Amazon Bedrock (ap-southeast-2)"]
-            Nova["Amazon Nova Lite\napac.amazon.nova-lite-v1:0"]
-            Titan["Titan Text Embeddings v2\namazon.titan-embed-text-v2:0"]
-            Guard["Bedrock Guardrails\n(Optional Policy & PII Filter)"]
-        end
-    end
-
-    Stripe["Stripe Sandbox\nHosted Test Checkout (4242)"]
-
-    User -->|"HTTPS"| RM
-    User -->|"HTTPS"| RL
-    RL -->|"Cross-Origin SSE (CORS Allowlist)\nAsk Rich Chatbot"| RM
-
-    RM <-->|"USER_PASSWORD_AUTH / GetUser"| Cognito
-    RL <-->|"Shared Member Login"| Cognito
-
-    RM <-->|"Drizzle ORM + TLS"| RDS
-    RL <-->|"Drizzle ORM + TLS"| RDS
-
-    RM -->|"Checkout Session + Verify Paid"| Stripe
-    RM -->|"Assumes Role (No Static Keys)"| IAM
-    IAM -->|"ConverseStream + Tools"| Nova
-    IAM -->|"Policy RAG Embeddings"| Titan
-    Nova -.->|"Optional Guardrail"| Guard
-```
+- **RichMart Storefront & AI Assistant:** [https://richmart.amplify.app](https://richmart.amplify.app) (Store: [/s/richmart](https://richmart.amplify.app/s/richmart))
+- **Rich Logistics Carrier Portal:** [https://richlogistics.amplify.app](https://richlogistics.amplify.app) (Tracker: [/track?code=RL-10001](https://richlogistics.amplify.app/track?code=RL-10001))
 
 ---
 
-## End-to-End Workflows
+## Cloud Architecture
 
-### 1. Member Checkout & Live Logistics Sync
+![RichMart & Rich Logistics AWS Cloud Architecture](docs/architecture.jpg)
 
-```mermaid
-sequenceDiagram
-    actor Buyer
-    participant RM as RichMart (Amplify)
-    participant Cog as Amazon Cognito
-    participant Stripe as Stripe Sandbox
-    participant RDS as Amazon RDS Postgres
-    participant RL as Rich Logistics (Amplify)
+### End-to-End Request & AI Flow
 
-    Buyer->>RM: Sign in (/member/sign-in)
-    RM->>Cog: InitiateAuth (USER_PASSWORD_AUTH + HMAC SECRET_HASH)
-    Cog-->>RM: AccessToken (stored in HttpOnly Secure cookie)
-
-    Buyer->>RM: Click Checkout on /s/richmart/cart
-    RM->>RDS: Load authoritative product & shipping prices
-    RM->>Stripe: Create Checkout Session (customer_email = Cognito email)
-    Stripe-->>Buyer: Hosted Stripe Sandbox payment page (card 4242)
-    Buyer->>Stripe: Complete test payment
-
-    Stripe-->>RM: Redirect to /api/checkout/stripe-return?session_id=...
-    RM->>Stripe: Verify payment_status === "paid"
-    RM->>RDS: Idempotently create Order + Rich Logistics Shipment (RL-xxxxx)
-    RM-->>Buyer: Show Receipt (/order-confirmed)
-
-    Buyer->>RL: Open My Shipments (/member/shipments)
-    RL->>Cog: Verify HttpOnly session cookie (GetUser)
-    RL->>RDS: Query shipments linked to verified member email
-    RL-->>Buyer: Display live RL-xxxxx tracking cards & timeline
-```
-
-### 2. "Ask Rich" — Amazon Bedrock RAG + Tool-Calling Flow
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant Widget as Ask Rich Widget (RichMart / Rich Logistics)
-    participant API as POST /api/chat (RichMart)
-    participant Titan as Bedrock Titan Embeddings v2
-    participant Nova as Bedrock Nova Lite (ConverseStream)
-    participant RDS as Amazon RDS Postgres
-
-    User->>Widget: "Estimate express shipping for 2kg to Sydney"
-    Widget->>API: POST /api/chat (SSE stream + IP rate limit)
-    API->>Titan: Parallel embed policy docs + query (RAG)
-    Titan-->>API: Top matching policy excerpts + source citations
-    API->>Nova: ConverseStream (system prompt + RAG context + 4 tools)
-    Nova-->>API: toolUse (search_products / track_shipment / estimate_shipping)
-    API->>RDS: Execute Zod-validated Drizzle query
-    RDS-->>API: Structured toolResult JSON
-    API->>Nova: Continue ConverseStream with toolResult
-    Nova-->>API: Streamed response (thinking & wrapper tags stripped)
-    API-->>Widget: SSE deltas + tool indicators + [policy.md] citation chips
-```
+1. **Member Authentication (Amazon Cognito):** Buyers create one account with email verification and sign in on either RichMart or Rich Logistics. Sessions are stored in `HttpOnly`, `Secure`, `SameSite=Lax` cookies, verified server-side via `GetUser`, and revoked on sign-out via `GlobalSignOut`.
+2. **Tamper-Resistant Checkout & Live Logistics Sync:** At checkout, RichMart reloads authoritative product and shipping prices directly from **Amazon RDS PostgreSQL**, creates a **Stripe Sandbox** Checkout Session (`4242` test card), and verifies `payment_status === "paid"` on return before idempotently creating the order and linked **Rich Logistics** parcel (`RL-xxxxx`). The shipment immediately appears in **My Orders** and **Rich Logistics → My Shipments**.
+3. **Ask Rich — Amazon Bedrock RAG & Tool Calling:** The floating **Ask Rich** widget streams answers over SSE from `/api/chat` (shared with Rich Logistics via a strict CORS allowlist). Rich embeds bundled policy documents in parallel using **Amazon Titan Text Embeddings v2**, then invokes **Amazon Nova Lite** (`ConverseStream`) via a least-privilege **AWS IAM Role** with Zod-validated database tools (`search_products`, `get_order_status`, `track_shipment`, `estimate_shipping`), source citation chips, PII card redaction, and optional **Amazon Bedrock Guardrails**.
 
 ---
 
-## Screenshots
+## Live App Screenshots
 
-### RichMart Storefront & Amazon Bedrock AI ("Ask Rich")
-
-| RichMart Landing Page | Storefront & Live Bedrock Product Search |
+| RichMart Landing Page | Storefront & Live Bedrock AI Search |
 |---|---|
 | ![RichMart Landing Page](docs/screenshots/01-richmart-landing.jpg) | ![RichMart Storefront and Ask Rich AI](docs/screenshots/02-richmart-storefront-ai.jpg) |
 
-### Amazon Cognito Member Accounts, Policy RAG & Stripe Sandbox Checkout
-
-| Member Orders (Cognito) + Bedrock RAG Citations | Stripe Sandbox Checkout (`4242`) |
+| Member Orders (Cognito) + Policy RAG Citations | Stripe Sandbox Checkout (`4242`) |
 |---|---|
 | ![Member Orders and RAG Citations](docs/screenshots/03-member-orders-rag.png) | ![Stripe Sandbox Checkout](docs/screenshots/04-stripe-sandbox-checkout.png) |
 
-| Order Receipt & Rich Logistics Handoff | Rich Logistics — My Shipments (Synced Live) |
+| Order Confirmation & Rich Logistics Handoff | Rich Logistics — My Shipments (Live Sync) |
 |---|---|
 | ![Order Confirmed Receipt](docs/screenshots/05-order-confirmed.png) | ![Rich Logistics My Shipments](docs/screenshots/06-richlogistics-shipments.png) |
 
-### AWS Cloud Infrastructure (`ap-southeast-2` Sydney)
+---
 
-| AWS Amplify Gen 3 (2 Independent Apps) | Amazon RDS PostgreSQL (`db.t4g.micro`) |
+## Live Cloud Deployment Proof (AWS Sydney `ap-southeast-2`)
+
+| AWS Amplify Gen 3 (2 Live Apps) | Amazon RDS PostgreSQL (`db.t4g.micro`) |
 |---|---|
 | ![AWS Amplify Apps](docs/screenshots/07-aws-amplify-apps.png) | ![Amazon RDS PostgreSQL](docs/screenshots/08-aws-rds-postgres.jpg) |
 
@@ -154,103 +60,34 @@ sequenceDiagram
 
 ---
 
-## Key Features & Security Controls
+## Infrastructure & Tech Stack
 
-- **Zero Hardcoded AWS Keys in Production:** RichMart runs on an **AWS Amplify IAM Execution Role** with a least-privilege inline policy scoped only to `apac.amazon.nova-lite-v1:0`, `amazon.nova-lite-v1:0`, and `amazon.titan-embed-text-v2:0`.
-- **Server-Verified Cognito Sessions:** Access tokens are stored in `HttpOnly`, `Secure`, `SameSite=Lax` cookies (never `localStorage`), verified server-side via `GetUserCommand`, and revoked on sign-out via `GlobalSignOutCommand`.
-- **BOLA / IDOR-Resistant Member Views:** `/member/orders` and `/member/shipments` query strictly by the Cognito-verified email — never from client-supplied query parameters.
-- **Tamper-Resistant Checkout:** Prices are always reloaded from Amazon RDS on the server before creating a Stripe Checkout Session and again during `/api/checkout/stripe-return` verification (with idempotency checks to prevent duplicate orders).
-- **AI Safety & Guardrails Ready:** Supports **Amazon Bedrock Guardrails** (`BEDROCK_GUARDRAIL_ID` / `BEDROCK_GUARDRAIL_VERSION`), automatic payment-card PII redaction before saving chat logs to Postgres, strict CORS allowlisting on `/api/chat`, and IP-based rate limiting.
-
----
-
-## Monorepo Structure
-
-```text
-.
-├── apps/
-│   ├── web/                # RichMart storefront, checkout, Cognito member orders, Bedrock /api/chat
-│   └── logistics/          # Rich Logistics parcel tracking, rate calculator, Cognito member shipments
-├── packages/
-│   ├── db/                 # Drizzle ORM schema (PostgreSQL + PGlite test suite), migrations & seed scripts
-│   ├── ui/                 # Shared Tailwind CSS + shadcn/ui component library
-│   └── config/             # Shared TypeScript & lint configs
-└── docs/screenshots/       # Portfolio screenshots embedded in this README
-```
+| Layer | Technology | Role |
+|---|---|---|
+| **Web Apps** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS | Independent RichMart (`apps/web`) and Rich Logistics (`apps/logistics`) portals in a pnpm + Turborepo monorepo |
+| **Hosting & CDN** | AWS Amplify Gen 3 + CloudFront (`ap-southeast-2`) | Automated Git-triggered production builds & standalone SSR hosting |
+| **Database** | Amazon RDS PostgreSQL + Drizzle ORM + PGlite | Shared products, orders, shipments, tracking events, and chat history with TLS & zero-server unit tests |
+| **AI & RAG** | Amazon Bedrock (Nova Lite, Titan Embeddings v2, Guardrails) | Streaming AI assistant, live DB tool-calling, policy RAG citations, and optional safety guardrails |
+| **Identity & Access** | Amazon Cognito + AWS IAM Execution Role | Shared customer member auth + least-privilege Bedrock IAM permissions (zero static AWS keys) |
+| **Payments** | Stripe Sandbox Checkout | Server-priced test payments with idempotent post-payment verification |
+| **CI/CD** | GitHub Actions | Automated linting, typechecking, and test verification on pull requests |
 
 ---
 
-## Local Development Quick Start
-
-### 1. Install dependencies
+## Local Quick Start
 
 ```bash
+# 1. Install dependencies
 pnpm install
-```
 
-### 2. Configure environment variables
+# 2. Copy apps/web/.env.example -> apps/web/.env.local and set your RDS, Bedrock, Cognito & Stripe Test keys
 
-Copy [`apps/web/.env.example`](apps/web/.env.example) to `apps/web/.env.local` and configure your PostgreSQL, AWS Bedrock, Cognito, and optional Stripe Test Mode variables:
-
-```env
-DATABASE_URL=postgresql://...
-BEDROCK_REGION=ap-southeast-2
-BEDROCK_MODEL_ID=apac.amazon.nova-lite-v1:0
-BEDROCK_EMBEDDING_MODEL_ID=amazon.titan-embed-text-v2:0
-COGNITO_REGION=ap-southeast-2
-COGNITO_USER_POOL_ID=ap-southeast-2_...
-COGNITO_CLIENT_ID=...
-COGNITO_CLIENT_SECRET=...
-STRIPE_SECRET_KEY=sk_test_...
-```
-
-> Never commit `.env.local`, AWS credentials, or database passwords.
-
-### 3. Migrate & seed PostgreSQL
-
-```bash
+# 3. Apply database migrations & seed RichMart products + sample Rich Logistics parcels
 pnpm -F @skateshop/db db:migrate
 pnpm -F @skateshop/db db:seed:richmart
-```
 
-### 4. Run locally & test
-
-```bash
+# 4. Start the local dev servers
 pnpm dev
-pnpm lint
-pnpm typecheck
-pnpm -F @skateshop/db test
-```
-
----
-
-## Least-Privilege AWS IAM Policy (Amplify Execution Role — `ap-southeast-2`)
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "RichMartBedrockInvokeAPAC",
-      "Effect": "Allow",
-      "Action": [
-        "bedrock:InvokeModel",
-        "bedrock:InvokeModelWithResponseStream"
-      ],
-      "Resource": [
-        "arn:aws:bedrock:ap-southeast-2:*:inference-profile/apac.amazon.nova-lite-v1:0",
-        "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0",
-        "arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.titan-embed-text-v2:0"
-      ]
-    },
-    {
-      "Sid": "RichMartBedrockGuardrails",
-      "Effect": "Allow",
-      "Action": ["bedrock:ApplyGuardrail"],
-      "Resource": "*"
-    }
-  ]
-}
 ```
 
 ---

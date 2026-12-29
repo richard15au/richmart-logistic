@@ -10,7 +10,7 @@ output "alb_health_url" {
 
 output "elasticache_valkey_endpoint" {
   description = "Private Amazon ElastiCache (Valkey) endpoint shared by both EC2 targets."
-  value       = "${aws_elasticache_cluster.valkey.cache_nodes[0].address}:6379"
+  value       = "${aws_elasticache_replication_group.valkey.primary_endpoint_address}:6379"
 }
 
 output "ec2_instance_ids" {

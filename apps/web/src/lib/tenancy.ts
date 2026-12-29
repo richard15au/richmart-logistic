@@ -46,6 +46,8 @@ export function isPlatformHostname(
     hostname.endsWith(".amplifyapp.com") ||
     hostname.endsWith(".on.aws") ||
     hostname.endsWith(".cloudfront.net") ||
+    hostname.endsWith(".elb.amazonaws.com") ||
+    hostname.endsWith(".compute.amazonaws.com") ||
     deploymentHostnames.includes(hostname)
   );
 }

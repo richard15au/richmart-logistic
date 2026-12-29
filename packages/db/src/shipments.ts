@@ -311,3 +311,46 @@ export async function listShipmentsByEmail(
     .orderBy(desc(shipments.createdAt))
     .limit(limit);
 }
+
+/** Idempotently ensures a Rich Logistics shipment and initial event exist for an order. */
+export async function ensureShipmentForOrder(
+  db: Database,
+  input: { orderId: string; trackingNumber?: string },
+): Promise<{ trackingNumber: string; created: boolean }> {
+  const existing = await getShipmentByOrderId(db, input.orderId);
+  if (existing) {
+    return { trackingNumber: existing.trackingNumber, created: false };
+  }
+
+  const trackingNumber = input.trackingNumber || `RL-${randomInt(20000, 99999)}`;
+  const now = new Date();
+  const estimatedDelivery = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+  await db.transaction(async (tx) => {
+    const [shipment] = await tx
+      .insert(shipments)
+      .values({
+        orderId: input.orderId,
+        trackingNumber,
+        carrier: "Rich Logistics",
+        status: "label_created",
+        origin: "Melbourne Fulfillment Center, VIC",
+        destination: "Sydney Metro Hub, NSW",
+        estimatedDelivery,
+      })
+      .returning({ id: shipments.id });
+
+    if (shipment) {
+      await tx.insert(trackingEvents).values({
+        shipmentId: shipment.id,
+        status: "label_created",
+        location: "Melbourne Fulfillment Center, VIC",
+        description:
+          "Async SQS worker verified order and created Rich Logistics shipping label.",
+        timestamp: now,
+      });
+    }
+  });
+
+  return { trackingNumber, created: true };
+}

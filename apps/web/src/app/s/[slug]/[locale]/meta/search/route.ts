@@ -2,6 +2,7 @@ import type { SearchSuggestion } from "@/components/store-search";
 
 import { formatPrice } from "@/lib/format";
 import { getTextLanguage } from "@/lib/locales";
+import { getCachedJson, setCachedJson } from "@/lib/redis";
 import {
   getStorefront,
   normalizeSearch,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/storefront";
 
 const maxSuggestions = 6;
+const searchCacheTtlSec = 120;
 
 export async function GET(
   request: Request,
@@ -22,14 +24,26 @@ export async function GET(
   const query = normalizeSearch(
     new URL(request.url).searchParams.get("q") ?? undefined,
   );
-  const products = query
-    ? await searchStore(
-        storefront.store,
-        storefront.locale,
-        query,
-        maxSuggestions,
-      )
-    : [];
+  if (!query) {
+    return Response.json([], {
+      headers: { "Cache-Control": "no-store", "X-Cache": "MISS" },
+    });
+  }
+
+  const cacheKey = `richmart:search:${storefront.store.slug}:${storefront.locale}:${query}`;
+  const cached = await getCachedJson<SearchSuggestion[]>(cacheKey);
+  if (cached) {
+    return Response.json(cached, {
+      headers: { "Cache-Control": "no-store", "X-Cache": "HIT" },
+    });
+  }
+
+  const products = await searchStore(
+    storefront.store,
+    storefront.locale,
+    query,
+    maxSuggestions,
+  );
 
   const data: SearchSuggestion[] = products.map((product) => ({
     id: product.id,
@@ -44,5 +58,10 @@ export async function GET(
     hasMultiplePrices: product.hasMultiplePrices,
     imageUrl: product.image?.url ?? null,
   }));
-  return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+
+  await setCachedJson(cacheKey, data, searchCacheTtlSec);
+
+  return Response.json(data, {
+    headers: { "Cache-Control": "no-store", "X-Cache": "MISS" },
+  });
 }

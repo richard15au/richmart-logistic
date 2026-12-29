@@ -126,11 +126,12 @@ resource "aws_elasticache_subnet_group" "valkey" {
   subnet_ids = local.lab_subnets
 }
 
-resource "aws_elasticache_cluster" "valkey" {
-  cluster_id           = "${var.project_name}-valkey"
+resource "aws_elasticache_replication_group" "valkey" {
+  replication_group_id = "${var.project_name}-valkey"
+  description          = "Ephemeral Valkey cache and Bedrock rate-limit store for RichMart ALB lab."
   engine               = "valkey"
   node_type            = "cache.t4g.micro"
-  num_cache_nodes      = 1
+  num_cache_clusters   = 1
   port                 = 6379
   subnet_group_name    = aws_elasticache_subnet_group.valkey.name
   security_group_ids   = [aws_security_group.valkey_sg.id]
@@ -209,7 +210,7 @@ resource "aws_instance" "web_node" {
     systemctl enable --now docker
 
     INSTANCE_NAME="${var.project_name}-node-${count.index + 1}"
-    REDIS_URL="redis://${aws_elasticache_cluster.valkey.cache_nodes[0].address}:6379"
+    REDIS_URL="redis://${aws_elasticache_replication_group.valkey.primary_endpoint_address}:6379"
 
     if [ -n "${var.container_image}" ]; then
       docker pull "${var.container_image}"

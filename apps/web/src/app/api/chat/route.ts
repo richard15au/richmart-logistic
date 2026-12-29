@@ -17,6 +17,7 @@ import {
 import { retrievePolicyContext } from "@/lib/bedrock/rag";
 import { richMartSystemPrompt } from "@/lib/bedrock/system-prompt";
 import { getDb } from "@/lib/db";
+import { checkChatRateLimit } from "@/lib/redis";
 
 const chatRequestSchema = z.object({
   message: z.string().trim().min(1, "Message is required.").max(2000),
@@ -32,22 +33,8 @@ const chatRequestSchema = z.object({
     .optional(),
 });
 
-const rateLimitWindowMs = 60_000;
-const rateLimitMaxRequests = 20;
-const ipHits = new Map<string, number[]>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const cutoff = now - rateLimitWindowMs;
-  const recent = (ipHits.get(ip) ?? []).filter((ts) => ts > cutoff);
-  if (recent.length >= rateLimitMaxRequests) {
-    ipHits.set(ip, recent);
-    return false;
-  }
-  recent.push(now);
-  ipHits.set(ip, recent);
-  return true;
-}
+const rateLimitWindowSec = 60;
+const rateLimitMaxRequests = 15;
 
 function getClientIp(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -147,10 +134,25 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const cors = getCorsHeaders(request);
   const ip = getClientIp(request);
-  if (!checkRateLimit(ip)) {
+  const limit = await checkChatRateLimit(
+    ip,
+    rateLimitMaxRequests,
+    rateLimitWindowSec,
+  );
+  const rateLimitHeaders = {
+    "X-RateLimit-Remaining": String(limit.remaining),
+  };
+  if (!limit.allowed) {
     return NextResponse.json(
       { error: "Too many chat requests. Please wait a moment and try again." },
-      { status: 429, headers: { "Retry-After": "60", ...cors } },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(limit.resetSeconds),
+          ...rateLimitHeaders,
+          ...cors,
+        },
+      },
     );
   }
 
@@ -341,6 +343,7 @@ export async function POST(request: Request) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      ...rateLimitHeaders,
       ...cors,
     },
   });

@@ -38,6 +38,7 @@ import {
 } from "@/lib/cart-discount";
 import { getCheckoutSessionParams } from "@/lib/checkout";
 import { getCognitoMember } from "@/lib/cognito";
+import { publishOrderPlacedEvent } from "@/lib/aws/sqs";
 import { getDb } from "@/lib/db";
 import { isDemoCheckoutBlocked } from "@/lib/demo-store";
 import { getTranslator } from "@/lib/i18n";
@@ -46,6 +47,7 @@ import {
   discountCodeLimit,
   getClientIp,
 } from "@/lib/rate-limit";
+import { invalidateSearchCache } from "@/lib/redis";
 import { getStorefront, getStorePolicyPages, pagePath } from "@/lib/storefront";
 import { getStripe, isStripeLiveMode } from "@/lib/stripe";
 import { loadCheckoutLogoFile } from "@/lib/stripe-branding";
@@ -432,7 +434,19 @@ export async function checkoutCart(
       refresh();
       return { error: "soldOut" };
     }
-    await writeCart(store.id, emptyCart);
+    await Promise.all([
+      writeCart(store.id, emptyCart),
+      invalidateSearchCache(storefront.store.slug),
+      publishOrderPlacedEvent({
+        type: "order.placed",
+        orderId: placed.orderId,
+        storeId: store.id,
+        trackingNumber: placed.trackingNumber,
+        email: effectiveEmail,
+        currency: store.currency,
+        createdAt: new Date().toISOString(),
+      }),
+    ]);
     redirect(
       `/order-confirmed?order=${encodeURIComponent(placed.orderId)}&code=${encodeURIComponent(placed.trackingNumber)}`,
     );

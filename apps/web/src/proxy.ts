@@ -23,10 +23,27 @@ const clerk = clerkMiddleware((_auth, request) => {
   return headers ? NextResponse.next({ request: { headers } }) : undefined;
 });
 
+function getInstanceName() {
+  return (
+    process.env.INSTANCE_NAME?.trim() ||
+    process.env.HOSTNAME?.trim() ||
+    "richmart"
+  );
+}
+
+function withServedBy(response: Response): Response {
+  response.headers.set("X-Served-By", getInstanceName());
+  return response;
+}
+
 export default async function proxy(
   request: NextRequest,
   event: NextFetchEvent,
 ) {
+  if (request.nextUrl.pathname === "/api/health") {
+    return withServedBy(NextResponse.next());
+  }
+
   const rawHost =
     request.headers.get("x-forwarded-host") ??
     request.headers.get("host") ??
@@ -47,26 +64,31 @@ export default async function proxy(
   });
 
   if (route.type === "platform") {
-    if (hasClerkConfig) return clerk(request, event);
+    if (hasClerkConfig) {
+      const clerkResponse = await clerk(request, event);
+      return clerkResponse ? withServedBy(clerkResponse) : withServedBy(NextResponse.next());
+    }
     const headers = withoutTenantHeaders(request.headers);
-    return headers ? NextResponse.next({ request: { headers } }) : NextResponse.next();
+    return withServedBy(
+      headers ? NextResponse.next({ request: { headers } }) : NextResponse.next(),
+    );
   }
   if (route.type === "redirect") {
     const response = NextResponse.redirect(route.url, 308);
     response.headers.set("cache-control", "no-store");
-    return response;
+    return withServedBy(response);
   }
   if (route.type === "not-found") {
-    return new NextResponse("Not found", { status: 404 });
+    return withServedBy(new NextResponse("Not found", { status: 404 }));
   }
 
   const headers = withoutTenantHeaders(request.headers);
   const init = headers ? { request: { headers } } : undefined;
-  if (route.type === "static") return NextResponse.next(init);
+  if (route.type === "static") return withServedBy(NextResponse.next(init));
 
   const url = request.nextUrl.clone();
   url.pathname = route.pathname;
-  return NextResponse.rewrite(url, init);
+  return withServedBy(NextResponse.rewrite(url, init));
 }
 
 export const config = {

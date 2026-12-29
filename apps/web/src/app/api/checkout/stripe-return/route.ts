@@ -5,7 +5,9 @@ import { NextResponse } from "next/server";
 
 import { emptyCart } from "@/lib/cart";
 import { writeCart } from "@/lib/cart-cookie";
+import { publishOrderPlacedEvent } from "@/lib/aws/sqs";
 import { getDb } from "@/lib/db";
+import { invalidateSearchCache } from "@/lib/redis";
 import { demoStoreSlug } from "@/lib/site";
 import { getStripe } from "@/lib/stripe";
 
@@ -130,7 +132,19 @@ export async function GET(request: Request) {
     items,
   });
 
-  await writeCart(storeId, emptyCart);
+  await Promise.all([
+    writeCart(storeId, emptyCart),
+    invalidateSearchCache(demoStoreSlug),
+    publishOrderPlacedEvent({
+      type: "order.placed",
+      orderId: placed?.orderId ?? orderId,
+      storeId,
+      trackingNumber: placed?.trackingNumber,
+      email: session.customer_details?.email ?? session.customer_email ?? null,
+      currency: store.currency,
+      createdAt: new Date().toISOString(),
+    }),
+  ]);
 
   const confirmedUrl = new URL("/order-confirmed", publicOrigin);
   confirmedUrl.searchParams.set("order", placed?.orderId ?? orderId);

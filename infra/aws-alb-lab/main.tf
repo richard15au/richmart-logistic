@@ -203,6 +203,7 @@ resource "aws_instance" "web_node" {
   user_data = <<-EOF
     #!/bin/bash
     set -euo pipefail
+    fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
     dnf update -y
     dnf install -y docker git
     systemctl enable --now docker

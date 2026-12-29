@@ -11,9 +11,9 @@ variable "project_name" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for the 2 app targets (t3.medium builds Next.js cleanly in ~2 min; use t3.micro when supplying container_image)."
+  description = "Free-Tier-eligible EC2 instance type for the 2 app targets."
   type        = string
-  default     = "t3.medium"
+  default     = "t3.micro"
 }
 
 variable "repo_url" {
@@ -23,9 +23,9 @@ variable "repo_url" {
 }
 
 variable "container_image" {
-  description = "Optional pre-built Docker image (e.g. ghcr.io/richard15au/richmart-web:latest) for faster boot."
+  description = "Pre-built Docker image pulled by t3.micro targets for fast ~30s boot."
   type        = string
-  default     = ""
+  default     = "ghcr.io/richard15au/richmart-web:latest"
 }
 
 variable "database_url" {

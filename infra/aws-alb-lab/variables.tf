@@ -11,9 +11,9 @@ variable "project_name" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for the 2 app targets."
+  description = "EC2 instance type for the 2 app targets (t3.medium builds Next.js cleanly in ~2 min; use t3.micro when supplying container_image)."
   type        = string
-  default     = "t3.micro"
+  default     = "t3.medium"
 }
 
 variable "repo_url" {

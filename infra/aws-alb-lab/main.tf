@@ -200,6 +200,12 @@ resource "aws_instance" "web_node" {
   subnet_id                   = local.lab_subnets[count.index]
   vpc_security_group_ids      = [aws_security_group.ec2_sg.id]
   associate_public_ip_address = true
+  user_data_replace_on_change = true
+
+  root_block_device {
+    volume_size = 20
+    volume_type = "gp3"
+  }
 
   user_data = <<-EOF
     #!/bin/bash
